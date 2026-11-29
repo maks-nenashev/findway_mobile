@@ -1,15 +1,16 @@
 // =============================================================================
 // FILE: lib/features/search/presentation/widgets/filter_panel/geo_radius_panel.dart
 // LAYER: Presentation Layer (Widget)
-// RESPONSIBILITY: PostGIS geolocation search panel with radius slider and GPS trigger.
+// RESPONSIBILITY: PostGIS geolocation search panel with radius slider and real GPS trigger.
 // =============================================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:findway_mobile/features/search/presentation/bloc/search_bloc.dart';
 import 'package:findway_mobile/features/search/presentation/bloc/search_event.dart';
 
-class GeoRadiusPanel extends StatelessWidget {
+class GeoRadiusPanel extends StatefulWidget {
   final double radiusKm;
   final double? searchLat;
   final double? searchLng;
@@ -28,48 +29,112 @@ class GeoRadiusPanel extends StatelessWidget {
   });
 
   @override
+  State<GeoRadiusPanel> createState() => _GeoRadiusPanelState();
+}
+
+class _GeoRadiusPanelState extends State<GeoRadiusPanel> {
+  bool _isLocating = false;
+
+  Future<void> _determinePosition() async {
+    setState(() => _isLocating = true);
+
+    try {
+      // 1. Проверка активности службы геолокации в ОС
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await Geolocator.openLocationSettings();
+        serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) {
+          if (mounted) setState(() => _isLocating = false);
+          return;
+        }
+      }
+
+      // 2. Проверка и запрос разрешений приложения
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (mounted) setState(() => _isLocating = false);
+          return;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+        if (mounted) setState(() => _isLocating = false);
+        return;
+      }
+
+      // 3. Запрос точных GPS координат
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (!mounted) return;
+
+      widget.onLocationSet(position.latitude, position.longitude);
+
+      final bloc = context.read<SearchBloc>();
+      bloc.add(UpdateFilterValue(filterId: 'search_lat', value: position.latitude));
+      bloc.add(UpdateFilterValue(filterId: 'search_lng', value: position.longitude));
+      bloc.add(UpdateFilterValue(filterId: 'radius_km', value: widget.radiusKm.round()));
+      bloc.add(const PerformSearch());
+    } catch (_) {
+      // Сбой запроса позиции
+    } finally {
+      if (mounted) {
+        setState(() => _isLocating = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     const Color darkBg = Color(0xFF0F172A);
     const Color orangeAccent = Color(0xFFFF8A00);
 
-    final String titleText = trans['radius_search'] ??
-        trans['map_picker.radius_search'] ??
-        trans['shared.map_picker.radius_search'] ??
-        trans['filters.radius_search'] ??
+    final String titleText = widget.trans['radius_search'] ??
+        widget.trans['map_picker.radius_search'] ??
+        widget.trans['shared.map_picker.radius_search'] ??
+        widget.trans['filters.radius_search'] ??
         'Пошук у радіусі (PostGIS)';
 
-    final String radiusLabelText = trans['radius_label'] ??
-        trans['map_picker.radius_label'] ??
-        trans['shared.map_picker.radius_label'] ??
-        trans['filters.radius_label'] ??
+    final String radiusLabelText = widget.trans['radius_label'] ??
+        widget.trans['map_picker.radius_label'] ??
+        widget.trans['shared.map_picker.radius_label'] ??
+        widget.trans['filters.radius_label'] ??
         'Радіус покриття';
 
-    final String kmUnit = trans['km'] ??
-        trans['map_picker.km'] ??
-        trans['shared.map_picker.km'] ??
-        trans['filters.km'] ??
+    final String kmUnit = widget.trans['km'] ??
+        widget.trans['map_picker.km'] ??
+        widget.trans['shared.map_picker.km'] ??
+        widget.trans['filters.km'] ??
         'км';
 
-    final String btnText = trans['detect_my_location'] ??
-        trans['map_picker.detect_my_location'] ??
-        trans['shared.map_picker.detect_my_location'] ??
-        trans['filters.detect_my_location'] ??
+    final String btnText = widget.trans['detect_my_location'] ??
+        widget.trans['map_picker.detect_my_location'] ??
+        widget.trans['shared.map_picker.detect_my_location'] ??
+        widget.trans['filters.detect_my_location'] ??
         'Визначити мою геолокацію';
 
-    final String centerPrefix = trans['search_center'] ??
-        trans['map_picker.search_center'] ??
-        trans['shared.map_picker.search_center'] ??
-        trans['filters.search_center'] ??
+    final String centerPrefix = widget.trans['search_center'] ??
+        widget.trans['map_picker.search_center'] ??
+        widget.trans['shared.map_picker.search_center'] ??
+        widget.trans['filters.search_center'] ??
         'Центр';
 
-    final String noCenterText = trans['no_search_center'] ??
-        trans['map_picker.no_search_center'] ??
-        trans['shared.map_picker.no_search_center'] ??
-        trans['filters.no_search_center'] ??
+    final String noCenterText = widget.trans['no_search_center'] ??
+        widget.trans['map_picker.no_search_center'] ??
+        widget.trans['shared.map_picker.no_search_center'] ??
+        widget.trans['filters.no_search_center'] ??
         'Центр не вибрано';
 
-    final String geoStatusText = (searchLat != null && searchLng != null)
-        ? '$centerPrefix: ${searchLat!.toStringAsFixed(3)}, ${searchLng!.toStringAsFixed(3)}'
+    final String geoStatusText = (widget.searchLat != null && widget.searchLng != null)
+        ? '$centerPrefix: ${widget.searchLat!.toStringAsFixed(3)}, ${widget.searchLng!.toStringAsFixed(3)}'
         : noCenterText;
 
     return Container(
@@ -101,7 +166,7 @@ class GeoRadiusPanel extends StatelessWidget {
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
               ),
               Text(
-                '${radiusKm.round()} $kmUnit',
+                '${widget.radiusKm.round()} $kmUnit',
                 style: const TextStyle(
                   color: orangeAccent,
                   fontFamily: 'Orbitron',
@@ -116,9 +181,9 @@ class GeoRadiusPanel extends StatelessWidget {
             children: [
               IconButton(
                 onPressed: () {
-                  if (radiusKm > 1) {
-                    final newRad = radiusKm - 1;
-                    onRadiusChanged(newRad);
+                  if (widget.radiusKm > 1) {
+                    final newRad = widget.radiusKm - 1;
+                    widget.onRadiusChanged(newRad);
                     context.read<SearchBloc>().add(UpdateFilterValue(filterId: 'radius_km', value: newRad.round()));
                   }
                 },
@@ -126,23 +191,23 @@ class GeoRadiusPanel extends StatelessWidget {
               ),
               Expanded(
                 child: Slider(
-                  value: radiusKm,
+                  value: widget.radiusKm,
                   min: 1,
                   max: 200,
                   divisions: 199,
                   activeColor: orangeAccent,
                   inactiveColor: Colors.white12,
                   onChanged: (val) {
-                    onRadiusChanged(val);
+                    widget.onRadiusChanged(val);
                     context.read<SearchBloc>().add(UpdateFilterValue(filterId: 'radius_km', value: val.round()));
                   },
                 ),
               ),
               IconButton(
                 onPressed: () {
-                  if (radiusKm < 200) {
-                    final newRad = radiusKm + 1;
-                    onRadiusChanged(newRad);
+                  if (widget.radiusKm < 200) {
+                    final newRad = widget.radiusKm + 1;
+                    widget.onRadiusChanged(newRad);
                     context.read<SearchBloc>().add(UpdateFilterValue(filterId: 'radius_km', value: newRad.round()));
                   }
                 },
@@ -154,19 +219,18 @@ class GeoRadiusPanel extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {
-                const double defaultLat = 50.0412;
-                const double defaultLng = 21.9991;
-                onLocationSet(defaultLat, defaultLng);
-
-                final bloc = context.read<SearchBloc>();
-                bloc.add(const UpdateFilterValue(filterId: 'search_lat', value: defaultLat));
-                bloc.add(const UpdateFilterValue(filterId: 'search_lng', value: defaultLng));
-                bloc.add(UpdateFilterValue(filterId: 'radius_km', value: radiusKm.round()));
-                bloc.add(const PerformSearch());
-              },
-              icon: const Icon(Icons.my_location, size: 16),
-              label: Text(btnText.toUpperCase(), style: const TextStyle(fontFamily: 'Orbitron', fontSize: 10)),
+              onPressed: _isLocating ? null : _determinePosition,
+              icon: _isLocating
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: orangeAccent),
+                    )
+                  : const Icon(Icons.my_location, size: 16),
+              label: Text(
+                btnText.toUpperCase(),
+                style: const TextStyle(fontFamily: 'Orbitron', fontSize: 10),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: orangeAccent,
                 side: const BorderSide(color: orangeAccent),
