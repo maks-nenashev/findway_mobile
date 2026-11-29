@@ -202,7 +202,7 @@ class PostCardPage extends StatelessWidget {
     return _buildMetadataCard(
       title: tr['animal_identifiers'] ??
           tr['senses.show.animal_identifiers'] ??
-          'ІДЕНТИФІКАТОРИ ТВАРИНИ',
+          'Animals Identification',
       metadata: meta,
       icon: Icons.pets_outlined,
     );
@@ -218,9 +218,9 @@ class PostCardPage extends StatelessWidget {
     if (meta.isEmpty) return const SizedBox.shrink();
 
     return _buildMetadataCard(
-      title: tr['thing_details'] ??
-          tr['things.show.details'] ??
-          'ХАРАКТЕРИСТИКИ ВЕЩИ',
+      title: tr['thing_metadata'] ??
+          tr['title_metadata'] ??
+          'Identification thing',
       metadata: meta,
       icon: Icons.inventory_2_outlined,
     );
