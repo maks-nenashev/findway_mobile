@@ -14,40 +14,34 @@ class TermsRepository {
 
   static final TermsRepository instance = TermsRepository._();
 
+  static const String _defaultLocale = 'en';
+
   static const Map<String, String> _assetPaths = {
-    'UA:uk': 'assets/terms/UA.json',
+    'uk': 'assets/terms/UA.json',
+    'pl': 'assets/terms/PL.json',
+    'en': 'assets/terms/EN.json',
   };
 
   final Map<String, TermsDocument> _cache = {};
 
-  /// Loads a legal document for the specified country and locale.
-  ///
-  /// Example:
-  /// final document = await TermsRepository.instance.load(
-  ///   country: 'UA',
-  ///   locale: 'uk',
-  /// );
+  /// Loads a legal document for the requested [locale], falling back to 'en'
+  /// when a specific translation is not bundled yet.
   Future<TermsDocument> load({
-    required String country,
+    String? country,
     required String locale,
   }) async {
-    final key = '${country.toUpperCase()}:${locale.toLowerCase()}';
+    final normalizedLocale = locale.trim().toLowerCase();
+    final resolvedLocale = _assetPaths.containsKey(normalizedLocale)
+        ? normalizedLocale
+        : _defaultLocale;
 
-    final cachedDocument = _cache[key];
+    final cachedDocument = _cache[resolvedLocale];
     if (cachedDocument != null) {
       return cachedDocument;
     }
 
-    final assetPath = _assetPaths[key];
-
-    if (assetPath == null) {
-      throw UnsupportedError(
-        'Legal document is not configured for $key.',
-      );
-    }
-
+    final assetPath = _assetPaths[resolvedLocale]!;
     final jsonString = await rootBundle.loadString(assetPath);
-
     final decoded = jsonDecode(jsonString);
 
     if (decoded is! Map<String, dynamic>) {
@@ -58,21 +52,17 @@ class TermsRepository {
 
     final document = TermsDocument.fromJson(decoded);
 
-    if (document.country.toUpperCase() != country.toUpperCase() ||
-        document.locale.toLowerCase() != locale.toLowerCase()) {
+    if (document.locale.trim().toLowerCase() != resolvedLocale) {
       throw const FormatException(
-        'Legal document country or locale does not match the requested '
-        'configuration.',
+        'Legal document locale does not match the resolved asset.',
       );
     }
 
-    _cache[key] = document;
+    _cache[resolvedLocale] = document;
 
     return document;
   }
 
-  /// Clears the cached document, useful after updating a local asset
-  /// or in tests.
   void clearCache() {
     _cache.clear();
   }
