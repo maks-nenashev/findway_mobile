@@ -21,4 +21,20 @@ class ProfileRepository {
       throw Exception('Failed to load profile dashboard');
     }
   }
+
+  Future<void> deleteAccount() async {
+    final response = await client.delete('/api/v1/auth/account');
+    final status = response.statusCode ?? 0;
+
+    if (status == 200 || status == 204) {
+      return;
+    }
+
+    final dynamic body = response.data;
+    if (body is Map && body['error'] != null) {
+      throw Exception(body['error'].toString());
+    }
+
+    throw Exception('Failed to delete account');
+  }
 }

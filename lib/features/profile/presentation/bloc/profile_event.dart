@@ -15,3 +15,7 @@ class FetchProfileEvent extends ProfileEvent {
   @override
   List<Object?> get props => [locale];
 }
+
+class DeleteAccountRequested extends ProfileEvent {
+  const DeleteAccountRequested();
+}

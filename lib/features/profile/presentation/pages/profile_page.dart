@@ -24,6 +24,7 @@ class _ProfilePageState extends State<ProfilePage> {
   static const Color _cyan = Color(0xFF00E5F2);
   static const Color _orange = Color(0xFFFF8A00);
   static const Color _green = Color(0xFF25C878);
+  static const Color _danger = Color(0xFFFF5A69);
   static const Color _pageBackground = Color(0xFFFFFFFF);
 
   Map<String, dynamic> _translations = const <String, dynamic>{};
@@ -43,11 +44,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _loadTranslationsAndRefresh() {
-    final cleanLocale = widget.currentLocale.trim().toLowerCase().split(RegExp('[-_]')).first;
-    
+    final cleanLocale =
+        widget.currentLocale.trim().toLowerCase().split(RegExp('[-_]')).first;
+
     // 1. Загружаем словари перевода UI
     _loadTranslations(cleanLocale);
-    
+
     // 2. Уведомляем ProfileBloc о необходимости перезапросить данные с бэкенда на новой локали
     context.read<ProfileBloc>().add(FetchProfileEvent(locale: cleanLocale));
   }
@@ -101,17 +103,41 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_translations.isEmpty) return fallback;
 
     var value = _translations[key];
-    if (value != null && value.toString().trim().isNotEmpty) return value.toString();
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
 
     value = _translations[key.toLowerCase()];
-    if (value != null && value.toString().trim().isNotEmpty) return value.toString();
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
 
     final lastSegment = key.split('.').last;
     value = _translations[lastSegment];
-    if (value != null && value.toString().trim().isNotEmpty) return value.toString();
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
 
     value = _translations[lastSegment.toLowerCase()];
-    if (value != null && value.toString().trim().isNotEmpty) return value.toString();
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
+
+    return fallback;
+  }
+
+  String _trExact(String key, String fallback) {
+    if (_translations.isEmpty) return fallback;
+
+    var value = _translations[key];
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
+
+    value = _translations[key.toLowerCase()];
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
 
     return fallback;
   }
@@ -133,15 +159,22 @@ class _ProfilePageState extends State<ProfilePage> {
       return _tr('dashboard.index.things', 'Things');
     }
 
-    return _tr('dashboard.index.$category', rawTitle.isNotEmpty ? rawTitle : category);
+    return _tr(
+      'dashboard.index.$category',
+      rawTitle.isNotEmpty ? rawTitle : category,
+    );
   }
 
   String _categoryKey(dynamic section) {
     final raw = _normalize((section.category ?? section.title ?? '').toString());
-    if (raw.contains('animal') || raw.contains('sense') || raw.contains('pet')) {
+    if (raw.contains('animal') ||
+        raw.contains('sense') ||
+        raw.contains('pet')) {
       return 'animals';
     }
-    if (raw.contains('thing') || raw.contains('item') || raw.contains('artifact')) {
+    if (raw.contains('thing') ||
+        raw.contains('item') ||
+        raw.contains('artifact')) {
       return 'things';
     }
     return 'people';
@@ -158,116 +191,208 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final profileBloc = context.read<ProfileBloc>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: _navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: _danger.withValues(alpha: 0.6)),
+          ),
+          title: Text(
+            _trExact('dashboard.account_delete.title', 'Delete account?'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontFamily: 'Orbitron',
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: Text(
+            _trExact(
+              'dashboard.account_delete.message',
+              'Are you sure? All your posts, messages, and profile data will be permanently deleted.',
+            ),
+            style: const TextStyle(
+              color: Color(0xFFB9C4D5),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                _trExact('dashboard.account_delete.cancel', 'Cancel'),
+                style: const TextStyle(color: _cyan),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _danger,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                _trExact('dashboard.account_delete.confirm', 'Delete'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      profileBloc.add(const DeleteAccountRequested());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _pageBackground,
-      body: BlocBuilder<auth.AuthBloc, auth.AuthState>(
-        builder: (context, authState) {
-          return BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, state) {
-              if (state is ProfileLoading) {
-                return const Center(
-                  child: CircularProgressIndicator(color: _cyan),
-                );
-              }
+      body: BlocConsumer<ProfileBloc, ProfileState>(
+        listener: (context, state) {
+          if (state is ProfileAccountDeleted) {
+            context.read<auth.AuthBloc>().add(auth.LogoutRequested());
+          } else if (state is ProfileDeleteError) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(state.message),
+                  backgroundColor: Colors.redAccent,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          }
+        },
+        builder: (context, state) {
+          if (state is ProfileLoading) {
+            return const Center(
+              child: CircularProgressIndicator(color: _cyan),
+            );
+          }
 
-              if (state is ProfileLoaded) {
-                final dashboard = state.dashboard;
+          if (state is ProfileLoaded ||
+              state is ProfileDeleting ||
+              state is ProfileDeleteError) {
+            final isDeleting = state is ProfileDeleting;
+            final dashboard = state is ProfileLoaded
+                ? state.dashboard
+                : state is ProfileDeleting
+                    ? state.dashboard
+                    : (state as ProfileDeleteError).dashboard;
 
-                return CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    SliverAppBar(
-                      floating: true,
-                      pinned: true,
-                      backgroundColor: _navy,
-                      elevation: 0,
-                      leading: IconButton(
-                        tooltip: _tr('messages.back', 'Back'),
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: _cyan,
-                        ),
-                        onPressed: () => Navigator.of(context).pop(),
+            return CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverAppBar(
+                  floating: true,
+                  pinned: true,
+                  backgroundColor: _navy,
+                  elevation: 0,
+                  leading: IconButton(
+                    tooltip: _tr('messages.back', 'Back'),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: _cyan,
+                    ),
+                    onPressed:
+                        isDeleting ? null : () => Navigator.of(context).pop(),
+                  ),
+                  title: Text(
+                    _tr('dashboard.index.profil', 'Profile').toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontFamily: 'Orbitron',
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  actions: [
+                    IconButton(
+                      tooltip: _tr('menu.exit', 'Logout'),
+                      icon: const Icon(
+                        Icons.logout_rounded,
+                        color: _danger,
                       ),
-                      title: Text(
-                        _tr('dashboard.index.profil', 'Profile').toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontFamily: 'Orbitron',
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                      actions: [
-                        IconButton(
-                          tooltip: _tr('menu.exit', 'Logout'),
-                          icon: const Icon(
-                            Icons.logout_rounded,
-                            color: Color(0xFFFF5A69),
-                          ),
-                          onPressed: () => context
+                      onPressed: isDeleting
+                          ? null
+                          : () => context
                               .read<auth.AuthBloc>()
                               .add(auth.LogoutRequested()),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(2),
-                        child: Container(
-                          height: 2,
-                          decoration: BoxDecoration(
-                            color: _cyan,
-                            boxShadow: [
-                              BoxShadow(
-                                color: _cyan.withValues(alpha: 0.35),
-                                blurRadius: 8,
-                              ),
-                            ],
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(2),
+                    child: Container(
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: _cyan,
+                        boxShadow: [
+                          BoxShadow(
+                            color: _cyan.withValues(alpha: 0.35),
+                            blurRadius: 8,
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                    SliverToBoxAdapter(
-                      child: _buildHeader(dashboard.user),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _buildStats(
-                        context,
-                        dashboard.stats,
-                        _tr('dashboard.index.ads', 'My posts'),
-                        _tr('dashboard.index.messages', 'Messages'),
-                      ),
-                    ),
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final section = dashboard.sections[index];
-                          if (section.items.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return _buildSection(context, section);
-                        },
-                        childCount: dashboard.sections.length,
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 32, 20, 40),
-                      sliver: SliverToBoxAdapter(
-                        child: OutlinedButton.icon(
-                          onPressed: () => context
-                              .read<auth.AuthBloc>()
-                              .add(auth.LogoutRequested()),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: _buildHeader(dashboard.user),
+                ),
+                SliverToBoxAdapter(
+                  child: _buildStats(
+                    context,
+                    dashboard.stats,
+                    _tr('dashboard.index.ads', 'My posts'),
+                    _tr('dashboard.index.messages', 'Messages'),
+                  ),
+                ),
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final section = dashboard.sections[index];
+                      if (section.items.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return _buildSection(context, section);
+                    },
+                    childCount: dashboard.sections.length,
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 32, 20, 40),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: isDeleting
+                              ? null
+                              : () => context
+                                  .read<auth.AuthBloc>()
+                                  .add(auth.LogoutRequested()),
                           icon: const Icon(
                             Icons.logout_rounded,
-                            color: Color(0xFFFF5A69),
+                            color: _danger,
                           ),
                           label: Text(
                             _tr('menu.exit', 'LOGOUT').toUpperCase(),
                             style: const TextStyle(
-                              color: Color(0xFFFF5A69),
+                              color: _danger,
                               fontFamily: 'Orbitron',
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.6,
@@ -275,8 +400,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(
-                              color: const Color(0xFFFF5A69)
-                                  .withValues(alpha: 0.65),
+                              color: _danger.withValues(alpha: 0.65),
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
@@ -284,29 +408,67 @@ class _ProfilePageState extends State<ProfilePage> {
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                  ],
-                );
-              }
-
-              if (state is ProfileError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Error: ${state.message}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.redAccent),
+                        const SizedBox(height: 14),
+                        TextButton.icon(
+                          onPressed: isDeleting
+                              ? null
+                              : () => _confirmDeleteAccount(context),
+                          icon: isDeleting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: _danger,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.delete_forever_rounded,
+                                  color: _danger.withValues(alpha: 0.85),
+                                ),
+                          label: Text(
+                            _trExact(
+                              'dashboard.account_delete.button',
+                              'Delete account',
+                            ).toUpperCase(),
+                            style: TextStyle(
+                              color: _danger.withValues(alpha: 0.85),
+                              fontFamily: 'Orbitron',
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
+            );
+          }
 
-              return const SizedBox.shrink();
-            },
-          );
+          if (state is ProfileError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Error: ${state.message}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.redAccent),
+                ),
+              ),
+            );
+          }
+
+          return const SizedBox.shrink();
         },
       ),
     );
@@ -345,11 +507,10 @@ class _ProfilePageState extends State<ProfilePage> {
             child: CircleAvatar(
               radius: 37,
               backgroundColor: _navy,
-              backgroundImage:
-                  (user.avatarUrl != null &&
-                          user.avatarUrl.toString().isNotEmpty)
-                      ? CachedNetworkImageProvider(user.avatarUrl.toString())
-                      : null,
+              backgroundImage: (user.avatarUrl != null &&
+                      user.avatarUrl.toString().isNotEmpty)
+                  ? CachedNetworkImageProvider(user.avatarUrl.toString())
+                  : null,
               child: (user.avatarUrl == null ||
                       user.avatarUrl.toString().isEmpty)
                   ? const Icon(
@@ -412,7 +573,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        _tr('menu.personal_account', 'Personal account').toUpperCase(),
+                        _tr('menu.personal_account', 'Personal account')
+                            .toUpperCase(),
                         style: const TextStyle(
                           color: _cyan,
                           fontSize: 9,
@@ -633,8 +795,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (item.imageUrl != null &&
-                  item.imageUrl.toString().isNotEmpty)
+              if (item.imageUrl != null && item.imageUrl.toString().isNotEmpty)
                 CachedNetworkImage(
                   imageUrl: item.imageUrl.toString(),
                   fit: BoxFit.cover,
