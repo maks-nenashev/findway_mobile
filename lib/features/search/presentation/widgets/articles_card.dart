@@ -1,10 +1,5 @@
+import 'package:cached_network_image/cached_network_image.dart';
 // =============================================================================
-// FILE: lib/features/search/presentation/widgets/articles_card.dart
-// LAYER: Presentation Layer (Widget)
-// RESPONSIBILITY: Renders interactive post card with image carousel, status badges,
-//                 and detail navigation.
-// =============================================================================
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/search_bloc.dart';
@@ -140,11 +135,7 @@ class _ArticleCardState extends State<ArticleCard> {
                   return GestureDetector(
                     onTap: _navigateToDetails,
                     child: imgPath.startsWith('http')
-                        ? Image.network(
-                            imgPath,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Image.asset('assets/images/peop.png', fit: BoxFit.cover),
-                          )
+                        ? CachedNetworkImage(imageUrl: imgPath, fit: BoxFit.cover, memCacheWidth: 700, placeholder: (_, __) => Container(color: const Color(0xFF1E293B)), errorWidget: (_, __, ___) => Image.asset('assets/images/peop.png', fit: BoxFit.cover))
                         : Image.asset(
                             imgPath,
                             fit: BoxFit.cover,

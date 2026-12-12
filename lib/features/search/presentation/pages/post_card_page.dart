@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -411,7 +412,7 @@ class PostCardPage extends StatelessWidget {
     return Row(
       children: [
         CircleAvatar(
-          backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+          backgroundImage: avatarUrl != null ? CachedNetworkImageProvider(avatarUrl, maxWidth: 150, maxHeight: 150) : null,
           child: avatarUrl == null ? const Icon(Icons.person) : null,
         ),
         const SizedBox(width: 12),
@@ -774,18 +775,7 @@ class _PostDetailsGalleryState extends State<_PostDetailsGallery> {
           controller: _pageController,
           itemCount: widget.images.length,
           onPageChanged: (page) => setState(() => _currentPage = page),
-          itemBuilder: (context, index) => Image.network(
-            widget.images[index],
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: Colors.grey[800],
-              child: const Icon(
-                Icons.broken_image,
-                color: Colors.white54,
-                size: 40,
-              ),
-            ),
-          ),
+          itemBuilder: (context, index) => CachedNetworkImage(imageUrl: widget.images[index], fit: BoxFit.cover, memCacheWidth: 1080, placeholder: (_, __) => Container(color: const Color(0xFF1E293B)), errorWidget: (_, __, ___) => Container(color: Colors.grey[800], child: const Icon(Icons.broken_image, color: Colors.white54, size: 40))),
         ),
         Positioned(
           bottom: 20,

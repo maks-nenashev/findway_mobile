@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -305,7 +306,7 @@ class InboxPage extends StatelessWidget {
       child: CircleAvatar(
         radius: 25,
         backgroundColor: _surfaceElevated,
-        backgroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
+        backgroundImage: hasAvatar ? CachedNetworkImageProvider(avatarUrl, maxWidth: 150, maxHeight: 150) : null,
         child: hasAvatar
             ? null
             : Text(
