@@ -203,6 +203,20 @@ class AuthRepository {
     return serverErrorKey;
   }
 
+  Future<void> logout() async {
+    try {
+      await client.delete('/api/v1/auth/logout');
+    } catch (_) {
+      // Игнорируем сетевые ошибки при отзыве токена на сервере.
+    }
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {
+      // Игнорируем ошибки Google SDK при сбросе кэша аккаунта.
+    }
+    await clearToken();
+  }
+
   Future<void> clearToken() async {
     await prefs.remove(_tokenKey);
   }

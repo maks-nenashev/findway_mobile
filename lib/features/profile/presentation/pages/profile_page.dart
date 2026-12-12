@@ -162,15 +162,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _pageBackground,
-      body: BlocConsumer<auth.AuthBloc, auth.AuthState>(
-        listener: (context, authState) {
-          if (authState is auth.AuthInitial) {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              '/login',
-              (route) => false,
-            );
-          }
-        },
+      body: BlocBuilder<auth.AuthBloc, auth.AuthState>(
         builder: (context, authState) {
           return BlocBuilder<ProfileBloc, ProfileState>(
             builder: (context, state) {

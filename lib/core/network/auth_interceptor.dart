@@ -32,7 +32,7 @@ class AuthInterceptor extends Interceptor {
     Response response,
     ResponseInterceptorHandler handler,
   ) {
-    // Так как DioClient пробивает 401 через validateStatus < 500, обрабатываем 401 здесь
+    // Dio пропускает 401 через validateStatus < 500, поэтому перехватываем здесь.
     if (response.statusCode == 401) {
       _processUnauthenticated(response.requestOptions.path);
     }
@@ -52,16 +52,22 @@ class AuthInterceptor extends Interceptor {
     handler.next(err);
   }
 
-  /// Проверяет, является ли 401 критической ошибкой сессии
+  /// Вызывает сброс сессии только при отказе защищённых эндпоинтов.
   void _processUnauthenticated(String path) {
-    // НЕ выбиваем пользователя из приложения при ошибках загрузки контента (статей, биометрии)
-    // Разлогин вызываем только при отказе системных эндпоинтов авторизации/профиля
-    final isContentEndpoint = path.contains('/articles') || 
-                              path.contains('/biometrics') || 
-                              path.contains('/posts') ||
-                              path.contains('/matches');
+    final token = prefs.getString(_tokenKey);
+    if (token == null || token.trim().isEmpty) return;
 
-    if (!isContentEndpoint) {
+    final isAuthEndpoint = path.contains('/api/v1/auth/login') ||
+        path.contains('/api/v1/auth/google') ||
+        path.contains('/api/v1/auth/logout') ||
+        path.contains('/users');
+
+    final isContentEndpoint = path.contains('/articles') ||
+        path.contains('/biometrics') ||
+        path.contains('/posts') ||
+        path.contains('/matches');
+
+    if (!isAuthEndpoint && !isContentEndpoint) {
       onUnauthenticated?.call();
     }
   }
