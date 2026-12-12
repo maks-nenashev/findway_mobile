@@ -1,10 +1,3 @@
-// =============================================================================
-// FILE: lib/features/search/presentation/widgets/filter_panel/filter_panel.dart
-// LAYER: Presentation Layer (Widget)
-// RESPONSIBILITY: Main filter dashboard combining category tabs, FilterBuilder,
-//                 and expandable sub-panels for ID specs and geolocation.
-// =============================================================================
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -306,7 +299,11 @@ class _FilterPanelState extends State<FilterPanel> {
       child: ElevatedButton.icon(
         onPressed: () => context.read<SearchBloc>().add(const PerformSearch()),
         icon: const Icon(Icons.filter_list),
-        label: Text(translations['filter_button'] ?? "Застосувати фильтри"),
+        label: Text(
+          translations['filter_button'] ??
+              translations['filters_filter'] ??
+              'Filter',
+        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFFFF8A00).withValues(alpha: 0.1),
           foregroundColor: const Color(0xFFFF8A00),
