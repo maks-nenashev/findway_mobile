@@ -4,7 +4,7 @@
 // =============================================================================
 
 class TermsDocument {
-  final String country;
+  final String? country;
   final String locale;
   final String documentType;
   final String version;
@@ -14,11 +14,12 @@ class TermsDocument {
   final String closeButton;
 
   final TermsFullVersion fullVersion;
+  final TermsFullVersion? childSafety;
   final TermsAcceptance acceptance;
   final List<TermsSection> sections;
 
   const TermsDocument({
-    required this.country,
+    this.country,
     required this.locale,
     required this.documentType,
     required this.version,
@@ -26,13 +27,16 @@ class TermsDocument {
     required this.subtitle,
     required this.closeButton,
     required this.fullVersion,
+    this.childSafety,
     required this.acceptance,
     required this.sections,
   });
 
   factory TermsDocument.fromJson(Map<String, dynamic> json) {
+    final childSafetyJson = json['child_safety'];
+
     return TermsDocument(
-      country: json['country'] as String,
+      country: json['country'] as String?,
       locale: json['locale'] as String,
       documentType: json['document_type'] as String,
       version: json['version'] as String,
@@ -42,6 +46,9 @@ class TermsDocument {
       fullVersion: TermsFullVersion.fromJson(
         json['full_version'] as Map<String, dynamic>,
       ),
+      childSafety: childSafetyJson is Map<String, dynamic>
+          ? TermsFullVersion.fromJson(childSafetyJson)
+          : null,
       acceptance: TermsAcceptance.fromJson(
         json['acceptance'] as Map<String, dynamic>,
       ),
@@ -57,7 +64,7 @@ class TermsDocument {
 
   Map<String, dynamic> toJson() {
     return {
-      'country': country,
+      if (country != null) 'country': country,
       'locale': locale,
       'document_type': documentType,
       'version': version,
@@ -65,6 +72,7 @@ class TermsDocument {
       'subtitle': subtitle,
       'close_button': closeButton,
       'full_version': fullVersion.toJson(),
+      if (childSafety != null) 'child_safety': childSafety!.toJson(),
       'acceptance': acceptance.toJson(),
       'sections': sections.map((section) => section.toJson()).toList(),
     };

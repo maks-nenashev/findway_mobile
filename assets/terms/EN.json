@@ -1,0 +1,58 @@
+{
+  "locale": "en",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Terms of Service and Privacy Policy",
+  "subtitle": "Summary of the core terms of FindWay.pro",
+  "close_button": "Close",
+  "full_version": {
+    "label": "Full Terms of Service (EN)",
+    "url": "https://findway.pro/en/terms"
+  },
+  "child_safety": {
+    "label": "Child Safety Standards (CSAE)",
+    "url": "https://findway.pro/en/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "I accept the Terms of Service and Privacy Policy",
+    "validation_error": "You must accept the Terms of Service to continue registration"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. General Provisions and Operator",
+      "content": "FindWay.pro is operated by a natural person (Maksym Nenashev, Rzeszów, Poland) as unregistered business activity (Art. 5 of the Polish Entrepreneurs' Law).",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Listings and User Content",
+      "content": "The service provides free tools for finding lost items, pets, and non-commercial missing person searches. Posting knowingly false information and spam is strictly prohibited.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. No Human Biometrics and Moderation",
+      "content": "The service does NOT use facial recognition and does NOT process human biometric data (Art. 9 GDPR). Recognition of animals and objects does not constitute human biometrics.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Hosting Provider Status (DSA)",
+      "content": "Under the EU Digital Services Act (DSA), the Administrator acts as a hosting provider (without preventive moderation). A Notice and Action procedure applies (reports: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Jurisdiction and GDPR",
+      "content": "Polish law governs these terms. The Polish language version is legally binding. User rights are regulated by GDPR.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Child Safety Standards (CSAE)",
+      "content": "FindWay.pro enforces strict zero tolerance toward any form of Child Sexual Abuse and Exploitation (CSAE). Violations are immediately blocked and reported to competent authorities.",
+      "required": true
+    }
+  ]
+}

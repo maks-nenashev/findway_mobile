@@ -60,6 +60,7 @@ class _PostCreatePageState extends State<PostCreatePage> {
   String _address = '';
 
   // Animal Metadata
+  bool _isAnimalMetadataOpen = false;
   String _chipNumber = '';
   String _passportNumber = '';
   String _insurancePolicyId = '';
@@ -81,6 +82,8 @@ class _PostCreatePageState extends State<PostCreatePage> {
     'submit_article': 'Submit',
     'animal_identifiers': 'ANIMAL IDENTIFIERS',
     'thing_identifiers': 'THING IDENTIFIERS & SPECS',
+    'title_metadata': 'ID SPECIFIC PARAMETERS',
+
   };
 
   // ===========================================================================
@@ -517,10 +520,8 @@ class _PostCreatePageState extends State<PostCreatePage> {
                   : Icons.security,
               size: 18,
             ),
-            label: Text(
-              fieldsCount > 0
-                  ? 'ID SPECIFIC PARAMETERS ($fieldsCount)'
-                  : 'ID SPECIFIC PARAMETERS',
+            label: Text( // Button mtadata
+              '${tr('title_metadata')}${fieldsCount > 0 ? ' ($fieldsCount)' : ''}',
               style: const TextStyle(
                 fontFamily: 'Orbitron',
                 fontSize: 11,
@@ -601,73 +602,109 @@ class _PostCreatePageState extends State<PostCreatePage> {
   }
 
   // ===========================================================================
-  // 8. ANIMAL METADATA SECTION
+  // 8. COLLAPSIBLE ANIMAL METADATA PANEL
   // ===========================================================================
 
   Widget _buildAnimalMetadataSection() {
+    const int fieldsCount = 3;
     final String sectionTitle = tr('animal_identifiers');
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _cardDark,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _accentCyan.withValues(alpha: 0.3),
-          width: 1,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              setState(() {
+                _isAnimalMetadataOpen = !_isAnimalMetadataOpen;
+              });
+            },
+            icon: Icon(
+              _isAnimalMetadataOpen
+                  ? Icons.keyboard_arrow_up
+                  : Icons.security,
+              size: 18,
+            ),
+            label: Text(
+              '${tr('animal_identifiers')} ($fieldsCount)',
+              style: const TextStyle(
+                fontFamily: 'Orbitron',
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _accentCyan,
+              side: BorderSide(
+                color: _accentCyan.withValues(alpha: 0.6),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                color: _accentCyan,
-                size: 18,
+        if (_isAnimalMetadataOpen) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _cardDark,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _accentCyan.withValues(alpha: 0.3),
+                width: 1,
               ),
-              const SizedBox(width: 8),
-              Text(
-                sectionTitle.toUpperCase(),
-                style: TextStyle(
-                  color: _accentCyan,
-                  fontFamily: 'Orbitron',
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sectionTitle.toUpperCase(),
+                  style: TextStyle(
+                    color: _accentCyan,
+                    fontFamily: 'Orbitron',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const Divider(
-            color: Colors.white12,
-            height: 24,
-          ),
-          _metaInputField(
-            label: 'Microchip ID',
-            hint: 'e.g. 98512...',
-            icon: Icons.memory,
-            iconColor: _accentCyan,
-            onChanged: (v) => _chipNumber = v,
-          ),
-          const SizedBox(height: 12),
-          _metaInputField(
-            label: 'Passport / Reg №',
-            hint: 'Reg number',
-            icon: Icons.badge_outlined,
-            iconColor: Colors.amber,
-            onChanged: (v) => _passportNumber = v,
-          ),
-          const SizedBox(height: 12),
-          _metaInputField(
-            label: 'Insurance Policy',
-            hint: 'Policy ID',
-            icon: Icons.verified_outlined,
-            iconColor: Colors.greenAccent,
-            onChanged: (v) => _insurancePolicyId = v,
+                const Divider(
+                  color: Colors.white12,
+                  height: 20,
+                ),
+                _metaInputField(
+                  label: 'Microchip ID',
+                  hint: 'e.g. 98512...',
+                  icon: Icons.memory,
+                  iconColor: _accentCyan,
+                  initialVal: _chipNumber,
+                  onChanged: (v) => _chipNumber = v,
+                ),
+                const SizedBox(height: 12),
+                _metaInputField(
+                  label: 'Passport / Reg №',
+                  hint: 'Reg number',
+                  icon: Icons.badge_outlined,
+                  iconColor: Colors.amber,
+                  initialVal: _passportNumber,
+                  onChanged: (v) => _passportNumber = v,
+                ),
+                const SizedBox(height: 12),
+                _metaInputField(
+                  label: 'Insurance Policy',
+                  hint: 'Policy ID',
+                  icon: Icons.verified_outlined,
+                  iconColor: Colors.greenAccent,
+                  initialVal: _insurancePolicyId,
+                  onChanged: (v) => _insurancePolicyId = v,
+                ),
+              ],
+            ),
           ),
         ],
-      ),
+      ],
     );
   }
 

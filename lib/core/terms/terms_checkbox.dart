@@ -15,7 +15,7 @@ class TermsCheckbox extends StatefulWidget {
   final ValueChanged<bool> onChanged;
   final bool enabled;
 
-  final String country;
+  final String? country;
   final String locale;
 
   /// When false, displays the legal notice and document link without a checkbox.
@@ -30,8 +30,8 @@ class TermsCheckbox extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
-    this.country = 'UA',
-    this.locale = 'uk',
+    this.country,
+    this.locale = 'en',
     this.showCheckbox = true,
     this.disclaimerTemplate,
   });
@@ -46,6 +46,47 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
   TermsDocument? _document;
   Object? _loadError;
   bool _isLoading = true;
+
+  _TermsUiStrings get _uiStrings {
+    switch (widget.locale.trim().toLowerCase()) {
+      case 'uk':
+        return const _TermsUiStrings(
+          loading: 'Завантаження умов використання...',
+          loadFailed: 'Не вдалося завантажити умови використання.',
+          retry: 'Повторити',
+          invalidFullUrl: 'Некоректне посилання на повний текст документа.',
+          failedFullUrl: 'Не вдалося відкрити повний текст документа.',
+          invalidChildSafetyUrl:
+              'Некоректне посилання на стандарти безпеки дітей.',
+          failedChildSafetyUrl:
+              'Не вдалося відкрити стандарти безпеки дітей.',
+        );
+      case 'pl':
+        return const _TermsUiStrings(
+          loading: 'Ładowanie regulaminu...',
+          loadFailed: 'Nie udało się załadować regulaminu.',
+          retry: 'Ponów',
+          invalidFullUrl: 'Nieprawidłowy link do pełnej treści regulaminu.',
+          failedFullUrl: 'Nie udało się otworzyć pełnej treści regulaminu.',
+          invalidChildSafetyUrl:
+              'Nieprawidłowy link do standardów bezpieczeństwa dzieci.',
+          failedChildSafetyUrl:
+              'Nie udało się otworzyć standardów bezpieczeństwa dzieci.',
+        );
+      default:
+        return const _TermsUiStrings(
+          loading: 'Loading Terms of Service...',
+          loadFailed: 'Failed to load Terms of Service.',
+          retry: 'Retry',
+          invalidFullUrl: 'Invalid link to the full Terms of Service.',
+          failedFullUrl: 'Could not open the full Terms of Service.',
+          invalidChildSafetyUrl:
+              'Invalid link to the Child Safety Standards.',
+          failedChildSafetyUrl:
+              'Could not open the Child Safety Standards.',
+        );
+    }
+  }
 
   @override
   void initState() {
@@ -96,13 +137,17 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
     }
   }
 
-  Future<void> _openFullDocument(TermsDocument document) async {
-    final uri = Uri.tryParse(document.fullVersion.url);
+  Future<void> _openExternalUrl({
+    required String rawUrl,
+    required String invalidMessage,
+    required String failedMessage,
+  }) async {
+    final uri = Uri.tryParse(rawUrl.trim());
 
     if (uri == null ||
         (uri.scheme != 'https' && uri.scheme != 'http') ||
         uri.host.isEmpty) {
-      _showError('Некоректне посилання на повний текст документа.');
+      _showError(invalidMessage);
       return;
     }
 
@@ -113,14 +158,35 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
       );
 
       if (!opened && mounted) {
-        _showError('Не вдалося відкрити повний текст документа.');
+        _showError(failedMessage);
       }
     } catch (error) {
-      debugPrint('Failed to open legal document: $error');
+      debugPrint('Failed to open external document ($rawUrl): $error');
       if (mounted) {
-        _showError('Не вдалося відкрити повний текст документа.');
+        _showError(failedMessage);
       }
     }
+  }
+
+  Future<void> _openFullDocument(TermsDocument document) {
+    final strings = _uiStrings;
+    return _openExternalUrl(
+      rawUrl: document.fullVersion.url,
+      invalidMessage: strings.invalidFullUrl,
+      failedMessage: strings.failedFullUrl,
+    );
+  }
+
+  Future<void> _openChildSafety(TermsDocument document) {
+    final childSafety = document.childSafety;
+    if (childSafety == null) return Future.value();
+
+    final strings = _uiStrings;
+    return _openExternalUrl(
+      rawUrl: childSafety.url,
+      invalidMessage: strings.invalidChildSafetyUrl,
+      failedMessage: strings.failedChildSafetyUrl,
+    );
   }
 
   void _showError(String message) {
@@ -138,10 +204,15 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
     final document = _document;
     if (document == null || !widget.enabled) return;
 
+    final childSafety = document.childSafety;
+
     await TermsDialog.show(
       context,
       document: document,
       onOpenFullDocument: () => _openFullDocument(document),
+      onOpenChildSafety: childSafety != null && childSafety.url.isNotEmpty
+          ? () => _openChildSafety(document)
+          : null,
     );
   }
 
@@ -176,8 +247,6 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
     const marker = '%{terms}';
     final template = widget.disclaimerTemplate;
 
-    // Use Devise's OAuth disclaimer from Rails when available. The linked label
-    // and the document dialog still come from the existing legal repository.
     if (template == null || !template.contains(marker)) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -228,21 +297,23 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = _uiStrings;
+
     if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Завантаження умов використання...',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                strings.loading,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ),
           ],
@@ -255,15 +326,15 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Не вдалося завантажити умови використання.',
-                style: TextStyle(color: Colors.redAccent, fontSize: 12),
+                strings.loadFailed,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 12),
               ),
             ),
             TextButton(
               onPressed: widget.enabled ? _loadDocument : null,
-              child: const Text('Повторити'),
+              child: Text(strings.retry),
             ),
           ],
         ),
@@ -272,8 +343,6 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
 
     final document = _document!;
 
-    // Google sign-in: reuse the same localized document and dialog, but no
-    // checkbox. Email registration keeps the original checkbox behavior.
     if (!widget.showCheckbox) {
       return _buildTermsNotice(document);
     }
@@ -290,4 +359,24 @@ class _TermsCheckboxState extends State<TermsCheckbox> {
       title: _buildTermsLabel(document),
     );
   }
+}
+
+class _TermsUiStrings {
+  final String loading;
+  final String loadFailed;
+  final String retry;
+  final String invalidFullUrl;
+  final String failedFullUrl;
+  final String invalidChildSafetyUrl;
+  final String failedChildSafetyUrl;
+
+  const _TermsUiStrings({
+    required this.loading,
+    required this.loadFailed,
+    required this.retry,
+    required this.invalidFullUrl,
+    required this.failedFullUrl,
+    required this.invalidChildSafetyUrl,
+    required this.failedChildSafetyUrl,
+  });
 }

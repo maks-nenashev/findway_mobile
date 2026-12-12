@@ -1,0 +1,59 @@
+{
+  "country": "PL",
+  "locale": "pl",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Regulamin i Polityka prywatności",
+  "subtitle": "Skrócone podsumowanie głównych zasad serwisu FindWay.pro",
+  "close_button": "Zamknij",
+  "full_version": {
+    "label": "Pełny tekst Regulaminu (PL)",
+    "url": "https://findway.pro/pl/terms"
+  },
+  "child_safety": {
+    "label": "Standardy bezpieczeństwa dzieci (CSAE)",
+    "url": "https://findway.pro/pl/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "Akceptuję Regulamin oraz Politykę prywatności",
+    "validation_error": "Aby kontynuować rejestrację, należy zaakceptować Regulamin"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. Postanowienia ogólne i Operator",
+      "content": "Serwis FindWay.pro jest prowadzony przez osobę fizyczną (Maksym Nenashev, Rzeszów) w formie działalności nierejestrowanej (art. 5 Prawa przedsiębiorców).",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Ogłoszenia i treści użytkowników",
+      "content": "Serwis świadczy bezpłatne usługi w zakresie poszukiwania rzeczy, zwierząt oraz niekomercyjnego poszukiwania osób. Zabrania się zamieszczania informacji świadomie nieprawdziwych oraz spamu.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. Brak biometrii ludzi i moderacja",
+      "content": "Serwis NIE wykorzystuje rozpoznawania twarzy i NIE przetwarza danych biometrycznych ludzi (art. 9 RODO/GDPR). Rozpoznawanie zwierząt oraz przedmiotów nie stanowi biometrii ludzi.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Status Hosting Providera (DSA)",
+      "content": "Zgodnie z aktem DSA Administrator działa jako dostawca usług hostingu (bez prewencyjnej moderacji). Obowiązuje procedura Notice and Action (zgłoszenia: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Jurysdykcja oraz RODO/GDPR",
+      "content": "Zastosowanie ma prawo polskie. Wersją prawnie wiążącą jest polska wersja językowa. Prawa użytkowników regulują przepisy RODO/GDPR.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Standardy bezpieczeństwa dzieci (CSAE)",
+      "content": "W serwisie FindWay.pro obowiązuje bezwzględny zakaz wszelkich form seksualnego wykorzystywania i nadużyć wobec dzieci (CSAE). Naruszenia są natychmiast blokowane i zgłaszane właściwym organom.",
+      "required": true
+    }
+  ]
+}

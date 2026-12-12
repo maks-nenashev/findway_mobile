@@ -27,7 +27,7 @@ class AuthRepository {
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     serverClientId:
-        '620503062302-u4so8o291u7vq3knipnand840rthkgeh.apps.googleusercontent.com',
+        '638564768429-ihlalhtln64ok2unfp4f0k6ldloh0ese.apps.googleusercontent.com',
     scopes: ['email', 'profile'],
   );
 
@@ -88,12 +88,10 @@ class AuthRepository {
   Future<void> login(String email, String password) async {
     try {
       final response = await client.post(
-        '/users/sign_in.json',
+        '/api/v1/auth/login',
         data: {
-          'user': {
-            'email': email.trim(),
-            'password': password,
-          },
+          'email': email.trim(),
+          'password': password,
         },
       );
 
@@ -103,6 +101,11 @@ class AuthRepository {
       }
 
       await _saveTokenFromResponse(response);
+
+      if (!await hasValidToken()) {
+        throw Exception(railsTokenMissingKey);
+      }
+
       debugPrint('[AuthRepository] Email login succeeded');
     } on DioException catch (e) {
       debugPrint(
