@@ -135,7 +135,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // ===========================================================================
   // CHANGE LOCALE
   // ===========================================================================
- Future<void> _onChangeLocale(
+  Future<void> _onChangeLocale(
     ChangeLocale event,
     Emitter<SearchState> emit,
   ) async {
@@ -159,13 +159,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // ===========================================================================
   // UPDATE FILTER VALUE
   // ===========================================================================
-
   void _onUpdateFilterValue(
     UpdateFilterValue event,
     Emitter<SearchState> emit,
   ) {
     _selectedValues = Map<String, dynamic>.from(_selectedValues);
-    _selectedValues[event.filterId] = event.value;
+    if (event.value == null) {
+      _selectedValues.remove(event.filterId);
+    } else {
+      _selectedValues[event.filterId] = event.value;
+    }
 
     if (state is FiltersLoaded) {
       emit(

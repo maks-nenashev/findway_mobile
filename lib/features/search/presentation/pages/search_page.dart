@@ -1,10 +1,3 @@
-// =============================================================================
-// FILE: lib/features/search/presentation/pages/search_page.dart
-// LAYER: Presentation Layer (Page Orchestrator)
-// RESPONSIBILITY: Main orchestrator managing page controllers, BLoC listeners,
-//                 navigation state, and high-level layout routing.
-// =============================================================================
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -44,10 +37,6 @@ class _SearchPageState extends State<SearchPage> {
   late ScrollController _titleScrollController;
   bool _isMenuVisible = true;
 
-  double _radiusKm = 5.0;
-  double? _searchLat;
-  double? _searchLng;
-
   // Animal Controllers
   final TextEditingController _chipController = TextEditingController();
   final TextEditingController _passportController = TextEditingController();
@@ -59,8 +48,10 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
-    _mainScrollController = ScrollController()..addListener(() => _handleScroll(_mainScrollController));
-    _titleScrollController = ScrollController()..addListener(() => _handleScroll(_titleScrollController));
+    _mainScrollController = ScrollController()
+      ..addListener(() => _handleScroll(_mainScrollController));
+    _titleScrollController = ScrollController()
+      ..addListener(() => _handleScroll(_titleScrollController));
 
     _thingControllers = {
       'brand_model': TextEditingController(),
@@ -86,7 +77,8 @@ class _SearchPageState extends State<SearchPage> {
     if (!controller.hasClients) return;
     if (controller.position.userScrollDirection == ScrollDirection.reverse) {
       if (_isMenuVisible) setState(() => _isMenuVisible = false);
-    } else if (controller.position.userScrollDirection == ScrollDirection.forward) {
+    } else if (controller.position.userScrollDirection ==
+        ScrollDirection.forward) {
       if (!_isMenuVisible) setState(() => _isMenuVisible = true);
     }
   }
@@ -110,12 +102,6 @@ class _SearchPageState extends State<SearchPage> {
     _passportController.clear();
     _insuranceController.clear();
     _thingControllers.forEach((_, controller) => controller.clear());
-
-    setState(() {
-      _searchLat = null;
-      _searchLng = null;
-      _radiusKm = 5.0;
-    });
   }
 
   @override
@@ -132,11 +118,11 @@ class _SearchPageState extends State<SearchPage> {
       child: BlocConsumer<SearchBloc, SearchState>(
         buildWhen: (previous, current) {
           return current is FiltersLoaded ||
-                 current is SearchSuccess ||
-                 current is ResultsLoading ||
-                 current is SearchLoading ||
-                 current is SearchInitial ||
-                 current is SearchError;
+              current is SearchSuccess ||
+              current is ResultsLoading ||
+              current is SearchLoading ||
+              current is SearchInitial ||
+              current is SearchError;
         },
         listener: (context, state) {
           if (state is FiltersLoaded) {
@@ -166,11 +152,13 @@ class _SearchPageState extends State<SearchPage> {
               duration: const Duration(milliseconds: 300),
               offset: _isMenuVisible ? Offset.zero : const Offset(0, 2.5),
               child: Transform.translate(
-                offset: const Offset(0, 32),
+                offset: const Offset(0, 33), // Bottom padding to lift the button above the nav bar
                 child: GestureDetector(
                   onTap: () async {
-                    final String targetCategory = _localActiveCategory.isEmpty ? 'people' : _localActiveCategory;
-                    
+                    final String targetCategory = _localActiveCategory.isEmpty
+                        ? 'people'
+                        : _localActiveCategory;
+
                     // 🛡 БЕЗОПАСНЫЙ ДОСТУП К АСИНХРОННОМУ КОНТЕКСТУ:
                     // Кэшируем ссылки на BLoC и Navigator до вызова await
                     final searchBloc = context.read<SearchBloc>();
@@ -180,7 +168,8 @@ class _SearchPageState extends State<SearchPage> {
                       MaterialPageRoute(
                         builder: (_) => BlocProvider.value(
                           value: searchBloc,
-                          child: PostCreatePage(initialCategory: targetCategory),
+                          child:
+                              PostCreatePage(initialCategory: targetCategory),
                         ),
                       ),
                     );
@@ -188,24 +177,32 @@ class _SearchPageState extends State<SearchPage> {
                     if (!mounted) return;
 
                     if (result is int) {
-                      searchBloc.add(LoadPostDetails(id: result, category: targetCategory, locale: searchBloc.currentLocale));
+                      searchBloc.add(LoadPostDetails(
+                          id: result,
+                          category: targetCategory,
+                          locale: searchBloc.currentLocale));
                       await navigator.push(
                         MaterialPageRoute(
-                          builder: (_) => BlocProvider.value(value: searchBloc, child: const PostCardPage()),
+                          builder: (_) => BlocProvider.value(
+                              value: searchBloc, child: const PostCardPage()),
                         ),
                       );
                       if (!mounted) return;
-                      searchBloc.add(LoadFilters(category: targetCategory, locale: searchBloc.currentLocale));
+                      searchBloc.add(LoadFilters(
+                          category: targetCategory,
+                          locale: searchBloc.currentLocale));
                     } else if (result == true) {
-                      searchBloc.add(LoadFilters(category: targetCategory, locale: searchBloc.currentLocale));
+                      searchBloc.add(LoadFilters(
+                          category: targetCategory,
+                          locale: searchBloc.currentLocale));
                     }
                   },
                   child: const MultiColorPostButton(),
                 ),
               ),
             ),
-            floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerDocked,
             bottomNavigationBar: AnimatedSlide(
               duration: const Duration(milliseconds: 300),
               offset: _isMenuVisible ? Offset.zero : const Offset(0, 2.0),
@@ -224,7 +221,8 @@ class _SearchPageState extends State<SearchPage> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => BlocProvider(
-                              create: (context) => sl<ChatBloc>()..add(FetchInbox(locale: currentLocale)),
+                              create: (context) => sl<ChatBloc>()
+                                ..add(FetchInbox(locale: currentLocale)),
                               child: InboxPage(currentLocale: currentLocale),
                             ),
                           ),
@@ -245,89 +243,102 @@ class _SearchPageState extends State<SearchPage> {
                 },
               ),
             ),
-
             body: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: isTitlePage
-                ? TitleLayout(
-                    scrollController: _titleScrollController,
-                    translations: translations,
-                    currentLocale: currentLocale,
-                    onCategorySelected: (cat) {
-                      setState(() => _localActiveCategory = cat);
-                      final bloc = context.read<SearchBloc>();
-                      bloc.add(LoadFilters(category: cat, locale: bloc.currentLocale));
-                    },
-                  )
-                : Stack(
-                    key: const ValueKey('ModelLayout'),
-                    children: [
-                      CustomScrollView(
-                        controller: _mainScrollController,
-                        slivers: [
-                          _buildSliverAppBar(context),
-
-                          SliverToBoxAdapter(
-                            child: FilterPanel(
-                              state: state,
-                              translations: translations,
-                              currentLocale: currentLocale,
-                              filters: filters,
-                              selectedFilterValues: selectedFilterValues,
-                              activeCategory: _localActiveCategory,
-                              onCategoryChanged: (cat) {
-                                setState(() => _localActiveCategory = cat);
-                                final bloc = context.read<SearchBloc>();
-                                bloc.add(LoadFilters(category: cat, locale: bloc.currentLocale));
-                              },
-                              chipController: _chipController,
-                              passportController: _passportController,
-                              insuranceController: _insuranceController,
-                              thingControllers: _thingControllers,
-                              radiusKm: _radiusKm,
-                              searchLat: _searchLat,
-                              searchLng: _searchLng,
-                              onRadiusChanged: (rad) => setState(() => _radiusKm = rad),
-                              onLocationSet: (lat, lng) => setState(() {
-                                _searchLat = lat;
-                                _searchLng = lng;
-                              }),
-                              onResetGeoAndControllers: _resetGeoAndControllers,
+                  ? TitleLayout(
+                      scrollController: _titleScrollController,
+                      translations: translations,
+                      currentLocale: currentLocale,
+                      onCategorySelected: (cat) {
+                        setState(() => _localActiveCategory = cat);
+                        final bloc = context.read<SearchBloc>();
+                        bloc.add(LoadFilters(
+                            category: cat, locale: bloc.currentLocale));
+                      },
+                    )
+                  : Stack(
+                      key: const ValueKey('ModelLayout'),
+                      children: [
+                        CustomScrollView(
+                          controller: _mainScrollController,
+                          slivers: [
+                            _buildSliverAppBar(context),
+                            SliverToBoxAdapter(
+                              child: FilterPanel(
+                                state: state,
+                                translations: translations,
+                                currentLocale: currentLocale,
+                                filters: filters,
+                                selectedFilterValues: selectedFilterValues,
+                                activeCategory: _localActiveCategory,
+                                onCategoryChanged: (cat) {
+                                  setState(() => _localActiveCategory = cat);
+                                  final bloc = context.read<SearchBloc>();
+                                  bloc.add(LoadFilters(
+                                      category: cat,
+                                      locale: bloc.currentLocale));
+                                },
+                                chipController: _chipController,
+                                passportController: _passportController,
+                                insuranceController: _insuranceController,
+                                thingControllers: _thingControllers,
+                                onResetGeoAndControllers:
+                                    _resetGeoAndControllers,
+                              ),
                             ),
-                          ),
-
-                          if (searchResults.isNotEmpty)
                             SliverToBoxAdapter(
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 0, 16, 16),
                                 child: IndexMapWidget(
                                   results: searchResults,
-                                  radiusKm: double.tryParse(
-                                    selectedFilterValues['radius_km']?.toString() ?? '10',
+                                  searchLat: double.tryParse(
+                                    selectedFilterValues['search_lat']
+                                            ?.toString() ??
+                                        '',
                                   ),
+                                  searchLng: double.tryParse(
+                                    selectedFilterValues['search_lng']
+                                            ?.toString() ??
+                                        '',
+                                  ),
+                                  radiusKm: double.tryParse(
+                                        selectedFilterValues['radius_km']
+                                                ?.toString() ??
+                                            '5',
+                                      ) ??
+                                      5.0,
                                   translations: translations,
-                                  onLocationFound: (userLocation) {
-                                    final searchBloc = context.read<SearchBloc>();
-                                    final double? radius = double.tryParse(
-                                      selectedFilterValues['radius_km']?.toString() ?? '10',
-                                    );
-
-                                    searchBloc.add(
-                                      SearchFilterChanged(
-                                        lat: userLocation.latitude,
-                                        lng: userLocation.longitude,
-                                        radiusKm: radius,
-                                      ),
-                                    );
+                                  onGeoChanged: (location, radiusKm) {
+                                    context.read<SearchBloc>().add(
+                                          SearchFilterChanged(
+                                            lat: location.latitude,
+                                            lng: location.longitude,
+                                            radiusKm: radiusKm,
+                                          ),
+                                        );
+                                  },
+                                  onGeoCleared: () {
+                                    final bloc = context.read<SearchBloc>();
+                                    bloc.add(const UpdateFilterValue(
+                                        filterId: 'search_lat', value: null));
+                                    bloc.add(const UpdateFilterValue(
+                                        filterId: 'search_lng', value: null));
+                                    bloc.add(const PerformSearch());
                                   },
                                   onMarkerTap: (id, category) async {
                                     final bloc = context.read<SearchBloc>();
-                                    bloc.add(LoadPostDetails(id: id, category: category, locale: currentLocale));
+                                    bloc.add(LoadPostDetails(
+                                        id: id,
+                                        category: category,
+                                        locale: currentLocale));
 
                                     await Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) => BlocProvider.value(
+                                        builder: (context) =>
+                                            BlocProvider.value(
                                           value: bloc,
                                           child: const PostCardPage(),
                                         ),
@@ -337,42 +348,43 @@ class _SearchPageState extends State<SearchPage> {
                                 ),
                               ),
                             ),
-
-                          if (searchResults.isNotEmpty)
-                            SearchResultsGrid(
-                              results: searchResults,
-                              currentLocale: currentLocale,
-                              currentPage: currentPage,
-                              lastPage: lastPage,
-                              totalCount: totalCount,
-                            )
-                          else if (state is! SearchLoading && state is! ResultsLoading)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Center(
-                                child: Text(
-                                  translations['no_results'] ?? 'No results found',
-                                  style: const TextStyle(fontSize: 16),
+                            if (searchResults.isNotEmpty)
+                              SearchResultsGrid(
+                                results: searchResults,
+                                currentLocale: currentLocale,
+                                currentPage: currentPage,
+                                lastPage: lastPage,
+                                totalCount: totalCount,
+                              )
+                            else if (state is! SearchLoading &&
+                                state is! ResultsLoading)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Text(
+                                    translations['no_results'] ??
+                                        'No results found',
+                                    style: const TextStyle(fontSize: 16),
+                                  ),
                                 ),
                               ),
+                            SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: 180.0 +
+                                    MediaQuery.of(context).padding.bottom,
+                              ),
                             ),
-
-                          SliverToBoxAdapter(
-                            child: SizedBox(
-                              height: 180.0 + MediaQuery.of(context).padding.bottom,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      if (state is SearchLoading || state is ResultsLoading)
-                        const Positioned.fill(
-                          child: Center(
-                            child: CircularProgressIndicator(color: Color(0xFF00F2FF)),
-                          ),
+                          ],
                         ),
-                    ],
-                  ),
+                        if (state is SearchLoading || state is ResultsLoading)
+                          const Positioned.fill(
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                  color: Color(0xFF00F2FF)),
+                            ),
+                          ),
+                      ],
+                    ),
             ),
           );
         },
@@ -417,9 +429,11 @@ class _SearchPageState extends State<SearchPage> {
     return {};
   }
 
-  String _extractLocale(BuildContext context, SearchState state, Map<String, dynamic> translations) {
+  String _extractLocale(BuildContext context, SearchState state,
+      Map<String, dynamic> translations) {
     if (state.currentLocale.isNotEmpty) return state.currentLocale;
-    return translations['locale_code']?.toString() ?? sl<LocaleRepository>().getCachedLocale();
+    return translations['locale_code']?.toString() ??
+        sl<LocaleRepository>().getCachedLocale();
   }
 
   List<dynamic> _extractResults(SearchState state) {
@@ -437,16 +451,28 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Map<String, dynamic> _extractSelectedValues(SearchState state) {
-    if (state is FiltersLoaded) return state.selectedValues.cast<String, dynamic>();
-    if (state is SearchSuccess) return state.selectedValues.cast<String, dynamic>();
-    if (state is ResultsLoading) return state.selectedValues.cast<String, dynamic>();
+    if (state is FiltersLoaded) {
+      return state.selectedValues.cast<String, dynamic>();
+    }
+    if (state is SearchSuccess) {
+      return state.selectedValues.cast<String, dynamic>();
+    }
+    if (state is ResultsLoading) {
+      return state.selectedValues.cast<String, dynamic>();
+    }
     return {};
   }
 
   int _extractTabIndex(SearchState state) {
-    if (state is FiltersLoaded) return state.tabIndex;
-    if (state is SearchSuccess) return state.tabIndex;
-    if (state is ResultsLoading) return state.tabIndex;
+    if (state is FiltersLoaded) {
+      return state.tabIndex;
+    }
+    if (state is SearchSuccess) {
+      return state.tabIndex;
+    }
+    if (state is ResultsLoading) {
+      return state.tabIndex;
+    }
     return 1;
   }
 

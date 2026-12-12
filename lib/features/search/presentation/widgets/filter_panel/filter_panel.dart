@@ -7,7 +7,6 @@ import 'package:findway_mobile/features/search/presentation/bloc/search_state.da
 import 'package:findway_mobile/features/search/presentation/widgets/filter_builder.dart';
 import 'package:findway_mobile/features/search/presentation/widgets/filter_panel/animal_id_panel.dart';
 import 'package:findway_mobile/features/search/presentation/widgets/filter_panel/thing_id_panel.dart';
-import 'package:findway_mobile/features/search/presentation/widgets/filter_panel/geo_radius_panel.dart';
 
 class FilterPanel extends StatefulWidget {
   final SearchState state;
@@ -23,11 +22,6 @@ class FilterPanel extends StatefulWidget {
   final TextEditingController insuranceController;
   final Map<String, TextEditingController> thingControllers;
 
-  final double radiusKm;
-  final double? searchLat;
-  final double? searchLng;
-  final Function(double rad) onRadiusChanged;
-  final Function(double lat, double lng) onLocationSet;
   final VoidCallback onResetGeoAndControllers;
 
   const FilterPanel({
@@ -42,11 +36,6 @@ class FilterPanel extends StatefulWidget {
     required this.passportController,
     required this.insuranceController,
     required this.thingControllers,
-    required this.radiusKm,
-    required this.searchLat,
-    required this.searchLng,
-    required this.onRadiusChanged,
-    required this.onLocationSet,
     required this.onResetGeoAndControllers,
     super.key,
   });
@@ -57,7 +46,6 @@ class FilterPanel extends StatefulWidget {
 
 class _FilterPanelState extends State<FilterPanel> {
   bool _isAdvancedIdOpen = false;
-  bool _isGeoPanelOpen = false;
 
   String? _getSelectedSubCategoryLabel(dynamic filters, Map<String, dynamic> selectedValues) {
     if (filters == null) return null;
@@ -148,61 +136,37 @@ class _FilterPanelState extends State<FilterPanel> {
               ),
               const SizedBox(height: 16),
             ],
-            Row(
-              children: [
-                if (hasIdPanel) ...[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => setState(() => _isAdvancedIdOpen = !_isAdvancedIdOpen),
-                      icon: const Icon(Icons.security, size: 16),
-                      label: Text(
-                        fieldsCount > 0 ? 'ID ($fieldsCount)' : 'ID',
-                        style: const TextStyle(fontFamily: 'Orbitron', fontSize: 11),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF00F2FF),
-                        side: const BorderSide(color: Color(0xFF00F2FF)),
-                      ),
-                    ),
+            if (hasIdPanel) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _isAdvancedIdOpen = !_isAdvancedIdOpen),
+                  icon: const Icon(Icons.security, size: 16),
+                  label: Text(
+                    fieldsCount > 0 ? 'ID ($fieldsCount)' : 'ID',
+                    style: const TextStyle(fontFamily: 'Orbitron', fontSize: 11),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => setState(() => _isGeoPanelOpen = !_isGeoPanelOpen),
-                    icon: const Icon(Icons.my_location, size: 16),
-                    label: const Text('Geo', style: TextStyle(fontFamily: 'Orbitron', fontSize: 11)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFFF8A00),
-                      side: const BorderSide(color: Color(0xFFFF8A00)),
-                    ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF00F2FF),
+                    side: const BorderSide(color: Color(0xFF00F2FF)),
                   ),
                 ),
-              ],
-            ),
-            if (isAnimalCategory && _isAdvancedIdOpen)
-              AnimalIdPanel(
-                chipController: widget.chipController,
-                passportController: widget.passportController,
-                insuranceController: widget.insuranceController,
-                trans: widget.translations,
               ),
-            if (isThingCategory && _isAdvancedIdOpen)
-              ThingIdPanel(
-                controllers: widget.thingControllers,
-                trans: widget.translations,
-                subCategoryLabel: selectedSubCategoryLabel,
-              ),
-            if (_isGeoPanelOpen)
-              GeoRadiusPanel(
-                radiusKm: widget.radiusKm,
-                searchLat: widget.searchLat,
-                searchLng: widget.searchLng,
-                trans: widget.translations,
-                onRadiusChanged: widget.onRadiusChanged,
-                onLocationSet: widget.onLocationSet,
-              ),
-            const SizedBox(height: 16),
+              if (isAnimalCategory && _isAdvancedIdOpen)
+                AnimalIdPanel(
+                  chipController: widget.chipController,
+                  passportController: widget.passportController,
+                  insuranceController: widget.insuranceController,
+                  trans: widget.translations,
+                ),
+              if (isThingCategory && _isAdvancedIdOpen)
+                ThingIdPanel(
+                  controllers: widget.thingControllers,
+                  trans: widget.translations,
+                  subCategoryLabel: selectedSubCategoryLabel,
+                ),
+              const SizedBox(height: 16),
+            ],
             if (widget.filters != null)
               _buildApplyFiltersButton(context, widget.translations),
             if (widget.state is SearchSuccess)
@@ -323,7 +287,6 @@ class _FilterPanelState extends State<FilterPanel> {
       onPressed: () {
         setState(() {
           _isAdvancedIdOpen = false;
-          _isGeoPanelOpen = false;
         });
         widget.onResetGeoAndControllers();
         context.read<SearchBloc>().add(LoadFilters(category: activeCategory, locale: currentLocale));
