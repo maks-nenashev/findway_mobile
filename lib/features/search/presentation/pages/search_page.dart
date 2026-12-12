@@ -123,7 +123,9 @@ class _SearchPageState extends State<SearchPage> {
     return BlocProvider(
       create: (context) {
         final bloc = sl<SearchBloc>();
-        final String initialLocale = bloc.currentLocale.isNotEmpty ? bloc.currentLocale : 'uk';
+        final String initialLocale = bloc.currentLocale.isNotEmpty
+            ? bloc.currentLocale
+            : sl<LocaleRepository>().getCachedLocale();
         bloc.add(LoadFilters(category: '', locale: initialLocale));
         return bloc;
       },
@@ -417,7 +419,7 @@ class _SearchPageState extends State<SearchPage> {
 
   String _extractLocale(BuildContext context, SearchState state, Map<String, dynamic> translations) {
     if (state.currentLocale.isNotEmpty) return state.currentLocale;
-    return translations['locale_code']?.toString() ?? 'uk';
+    return translations['locale_code']?.toString() ?? sl<LocaleRepository>().getCachedLocale();
   }
 
   List<dynamic> _extractResults(SearchState state) {

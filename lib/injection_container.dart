@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -47,8 +48,11 @@ Future<void> init() async {
     () => sharedPreferences,
   );
 
+  final localeRepository = LocaleRepository(sl<SharedPreferences>());
+  await localeRepository.ensureInitialized();
+
   sl.registerLazySingleton<LocaleRepository>(
-    () => LocaleRepository(sl<SharedPreferences>()),
+    () => localeRepository,
   );
 
   // =========================================================
@@ -218,7 +222,7 @@ String getBaseUrl() {
   if (kReleaseMode) {
     return 'https://findway.pro';
   }
-  
+
   if (kIsWeb) {
     return 'http://localhost:3000';
   }
@@ -237,13 +241,76 @@ String getBaseUrl() {
 class LocaleRepository {
   final SharedPreferences prefs;
 
+  static const String _localeKey = 'locale';
+  static const String fallbackLocale = 'en';
+
+static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de', 
+'fr', 'it', 'es', 'pt', 'cz', 'sk', 'ro',
+ 'be_nl', 'be_fr', 'be_de', 'ca', 'us', 'mx'};
+  
   LocaleRepository(this.prefs);
 
+  /// Инициализирует и фиксирует локаль при первом запуске на основе языка ОС.
+  /// Если пользователь уже выбирал локаль ранее, сохранённое значение сохраняется.
+  Future<void> ensureInitialized() async {
+    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      return;
+    }
+
+    final resolved = resolveSystemLocale(PlatformDispatcher.instance.locale);
+    await setLocale(resolved);
+    debugPrint('[LocaleRepository] Initialized locale from OS: $resolved');
+  }
+
+  /// Маппит системную локаль ОС на поддерживаемый список FindWay с fallback на 'en'.
+  String resolveSystemLocale(Locale systemLocale) {
+    final lang = systemLocale.languageCode.trim().toLowerCase();
+    final country = (systemLocale.countryCode ?? '').trim().toUpperCase();
+
+    if (lang.isEmpty || lang == 'und') {
+      return fallbackLocale;
+    }
+
+    // Региональные локали из LocaleSelector
+    if (country == 'BE' && (lang == 'nl' || lang == 'fr' || lang == 'de')) {
+      return 'be_$lang';
+    }
+    if (country == 'US' && lang == 'en') {
+      return 'us';
+    }
+    if (country == 'CA' && (lang == 'en' || lang == 'fr')) {
+      return 'ca';
+    }
+    if (country == 'MX' && lang == 'es') {
+      return 'mx';
+    }
+
+    // Нормализация ISO-кода Чехии (cs -> cz) под LocaleSelector
+    if (lang == 'cs') {
+      return 'cz';
+    }
+
+    if (supportedLocales.contains(lang)) {
+      return lang;
+    }
+
+    return fallbackLocale;
+  }
+
   String getCachedLocale() {
-    return prefs.getString('locale') ?? 'uk';
+    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      return saved;
+    }
+    return fallbackLocale;
   }
 
   Future<void> setLocale(String locale) async {
-    await prefs.setString('locale', locale);
+    final normalized = locale.trim().toLowerCase();
+    final target = supportedLocales.contains(normalized)
+        ? normalized
+        : fallbackLocale;
+    await prefs.setString(_localeKey, target);
   }
 }
