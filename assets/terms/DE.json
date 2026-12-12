@@ -1,0 +1,58 @@
+{
+  "locale": "de",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Nutzungsbedingungen und Datenschutzrichtlinie",
+  "subtitle": "Zusammenfassung der wichtigsten Bestimmungen von FindWay.pro",
+  "close_button": "Schließen",
+  "full_version": {
+    "label": "Vollständige Nutzungsbedingungen (DE)",
+    "url": "https://findway.pro/de/terms"
+  },
+  "child_safety": {
+    "label": "Standards für Kindersicherheit (CSAE)",
+    "url": "https://findway.pro/de/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "Ich akzeptiere die Nutzungsbedingungen und die Datenschutzrichtlinie",
+    "validation_error": "Sie müssen die Nutzungsbedingungen akzeptieren, um die Registrierung fortzusetzen"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. Allgemeine Bestimmungen und Betreiber",
+      "content": "FindWay.pro wird von einer natürlichen Person (Maksym Nenashev, Rzeszów, Polen) im Rahmen einer nicht registrierten gewerblichen Tätigkeit (Art. 5 des polnischen Unternehmergesetzes) betrieben.",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Anzeigen und Nutzerinhalte",
+      "content": "Der Dienst bietet kostenlose Werkzeuge zum Auffinden verlorener Gegenstände, Haustiere sowie für nicht-kommerzielle Suchen nach vermissten Personen. Das Veröffentlichen wissentlich falscher Informationen und Spam ist strengstens untersagt.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. Keine menschliche Biometrie und Moderation",
+      "content": "Der Dienst verwendet KEINE Gesichtserkennung und verarbeitet KEINE menschlichen biometrischen Daten (Art. 9 DSGVO). Die Erkennung von Tieren und Gegenständen stellt keine menschliche Biometrie dar.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Status als Hosting-Anbieter (DSA)",
+      "content": "Gemäß dem EU-Gesetz über digitale Dienste (Digital Services Act – DSA) agiert der Administrator als Hosting-Anbieter (ohne präventive Moderation). Es gilt das Notice-and-Action-Verfahren (Meldungen: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Gerichtsstand und DSGVO",
+      "content": "Es gilt polnisches Recht. Die polnische Sprachfassung ist rechtlich bindend. Die Rechte der Nutzer richten sich nach der DSGVO.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Standards für Kindersicherheit (CSAE)",
+      "content": "FindWay.pro verfolgt eine strikte Null-Toleranz-Politik gegenüber jeglicher Form von sexuellem Missbrauch und sexueller Ausbeutung von Kindern (CSAE). Verstöße werden umgehend gesperrt und den zuständigen Behörden gemeldet.",
+      "required": true
+    }
+  ]
+}

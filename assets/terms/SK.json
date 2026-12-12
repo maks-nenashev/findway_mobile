@@ -1,0 +1,58 @@
+{
+  "locale": "sk",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Podmienky služby a Zásady ochrany osobných údajov",
+  "subtitle": "Zhrnutie hlavných podmienok služby FindWay.pro",
+  "close_button": "Zavrieť",
+  "full_version": {
+    "label": "Úplné podmienky služby (SK)",
+    "url": "https://findway.pro/sk/terms"
+  },
+  "child_safety": {
+    "label": "Štandardy ochrany detí (CSAE)",
+    "url": "https://findway.pro/sk/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "Súhlasím s Podmienkami služby a Zásadami ochrany osobných údajov",
+    "validation_error": "Na pokračovanie v registrácii musíte prijať Podmienky služby"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. Všeobecné ustanovenia a prevádzkovateľ",
+      "content": "Službu FindWay.pro prevádzkuje fyzická osoba (Maksym Nenashev, Rzeszów, Poľsko) v rámci neregistrovanej podnikateľskej činnosti (čl. 5 poľského Zákona o podnikateľoch).",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Inzeráty a používateľský obsah",
+      "content": "Služba poskytuje bezplatné nástroje na hľadanie stratených predmetov, domácich zvierat a na nekomerčné hľadanie nezvestných osôb. Uverejňovanie vedome nepravdivých informácií a spamu je prísne zakázané.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. Žiadna ľudská biometria a moderovanie",
+      "content": "Služba NEPOUŽÍVA rozpoznávanie tváre a NESPRACÚVA ľudské biometrické údaje (čl. 9 GDPR). Rozpoznávanie zvierat a predmetov nepredstavuje ľudskú biometriu.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Štatút poskytovateľa hostingových služieb (DSA)",
+      "content": "Podľa nariadenia EÚ o digitálnych službách (Digital Services Act – DSA) vystupuje správca ako poskytovateľ hostingových služieb (bez preventívneho moderovania). Uplatňuje sa postup oznamovania a prijímania opatrení (hlásenia: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Rozhodné právo a GDPR",
+      "content": "Tieto podmienky sa spravujú poľským právom. Právne záväzné je znenie v poľskom jazyku. Práva používateľov upravuje nariadenie GDPR.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Štandardy ochrany detí (CSAE)",
+      "content": "FindWay.pro uplatňuje prísnu politiku nulovej tolerancie voči akejkoľvek forme sexuálneho zneužívania a vykorisťovania detí (CSAE). Porušenia sa okamžite blokujú a nahlasujú príslušným orgánom.",
+      "required": true
+    }
+  ]
+}
