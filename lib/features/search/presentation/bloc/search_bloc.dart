@@ -63,6 +63,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     final targetLocale =
         event.locale.isNotEmpty ? event.locale : _currentLocale;
 
+    if (targetLocale != _currentLocale) {
+      _translationsCache = {};
+    }
+
     _activeCategory = event.category;
     _selectedValues = {};
     _currentPage = 1;
@@ -131,11 +135,13 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // ===========================================================================
   // CHANGE LOCALE
   // ===========================================================================
-
   Future<void> _onChangeLocale(
     ChangeLocale event,
     Emitter<SearchState> emit,
   ) async {
+    if (_currentLocale != event.locale) {
+      _translationsCache = {};
+    }
     _currentLocale = event.locale;
 
     // 🛡 СИНХРОНИЗАЦИЯ ЛОКАЛИ: Записываем в SharedPreferences при смене языка
@@ -153,13 +159,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // ===========================================================================
   // UPDATE FILTER VALUE
   // ===========================================================================
-
   void _onUpdateFilterValue(
     UpdateFilterValue event,
     Emitter<SearchState> emit,
   ) {
     _selectedValues = Map<String, dynamic>.from(_selectedValues);
-    _selectedValues[event.filterId] = event.value;
+    if (event.value == null) {
+      _selectedValues.remove(event.filterId);
+    } else {
+      _selectedValues[event.filterId] = event.value;
+    }
 
     if (state is FiltersLoaded) {
       emit(

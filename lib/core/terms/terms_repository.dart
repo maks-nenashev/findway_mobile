@@ -20,6 +20,19 @@ class TermsRepository {
     'uk': 'assets/terms/UA.json',
     'pl': 'assets/terms/PL.json',
     'en': 'assets/terms/EN.json',
+    'es': 'assets/terms/MX.json',
+    'pt': 'assets/terms/PT.json',
+    'de': 'assets/terms/DE.json',
+    'fr': 'assets/terms/FR.json',
+    'it': 'assets/terms/IT.json',
+    'cz': 'assets/terms/CS.json',
+    'sk': 'assets/terms/SK.json',
+    'be_nl': 'assets/terms/BE_NL.json',
+    'be_fr': 'assets/terms/BE_FR.json',
+    'be_de': 'assets/terms/BE_DE.json',
+    'ca': 'assets/terms/CA.json',
+    'us': 'assets/terms/US.json',
+    'mx': 'assets/terms/MX.json',
   };
 
   final Map<String, TermsDocument> _cache = {};

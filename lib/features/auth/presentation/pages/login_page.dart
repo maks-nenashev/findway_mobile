@@ -5,8 +5,8 @@
 // =============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:findway_mobile/injection_container.dart' as di;
 import 'package:findway_mobile/core/terms/terms_checkbox.dart';
 import 'package:findway_mobile/features/auth/presentation/bloc/auth_bloc.dart';
 
@@ -45,7 +45,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
 
   bool _termsAccepted = false;
-  String _locale = 'uk';
+  String _locale = di.LocaleRepository.fallbackLocale;
 
   @override
   void initState() {
@@ -55,9 +55,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _loadLocale() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedLocale = prefs.getString('locale') ?? 'uk';
-    final locale = savedLocale.split(RegExp('[-_]')).first.toLowerCase();
+    final locale = di.sl<di.LocaleRepository>().getCachedLocale();
 
     if (!mounted) return;
     setState(() => _locale = locale);

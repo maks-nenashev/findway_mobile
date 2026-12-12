@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 // =============================================================================
 // FILE: lib/features/comments/presentation/widgets/comments_section.dart
 //
@@ -516,31 +517,7 @@ class _CommentNode extends StatelessWidget {
           color: const Color(0xFF1E293B),
           child: avatarUrl == null
               ? _avatarFallback()
-              : Image.network(
-                  avatarUrl,
-                  width: avatarSize,
-                  height: avatarSize,
-                  fit: BoxFit.cover,
-
-                  // Во время загрузки показываем нейтральный фон.
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) {
-                      return child;
-                    }
-
-                    return _avatarFallback();
-                  },
-
-                  // Если URL недоступен, возвращаем иконку пользователя.
-                  errorBuilder: (context, error, stackTrace) {
-                    debugPrint(
-                      '[CommentsSection] Avatar load failed: '
-                      '$avatarUrl; error: $error',
-                    );
-
-                    return _avatarFallback();
-                  },
-                ),
+              : CachedNetworkImage(imageUrl: avatarUrl, width: avatarSize, height: avatarSize, fit: BoxFit.cover, memCacheWidth: 120, memCacheHeight: 120, placeholder: (_, __) => _avatarFallback(), errorWidget: (_, __, error) { debugPrint('[CommentsSection] Avatar load failed: $avatarUrl; error: $error'); return _avatarFallback(); }),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -360,7 +361,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       return CircleAvatar(
         radius: radius,
         backgroundColor: _surfaceRaised,
-        backgroundImage: NetworkImage(url),
+        backgroundImage: CachedNetworkImageProvider(url, maxWidth: 150, maxHeight: 150),
         onBackgroundImageError: (_, __) {},
       );
     }

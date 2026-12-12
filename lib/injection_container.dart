@@ -1,12 +1,10 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:cookie_jar/cookie_jar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:path_provider/path_provider.dart';
 
 // --- CORE NETWORK IMPORTS ---
 import 'core/network/auth_interceptor.dart';
@@ -50,25 +48,16 @@ Future<void> init() async {
     () => sharedPreferences,
   );
 
+  final localeRepository = LocaleRepository(sl<SharedPreferences>());
+  await localeRepository.ensureInitialized();
+
   sl.registerLazySingleton<LocaleRepository>(
-    () => LocaleRepository(sl<SharedPreferences>()),
+    () => localeRepository,
   );
 
   // =========================================================
-  // 2. SESSION STORAGE AND NETWORK
+  // 2. NETWORK (TOKEN-BASED API)
   // =========================================================
-
-  final appDocDir = await getApplicationDocumentsDirectory();
-  final String appDocPath = appDocDir.path;
-
-  final persistCookieJar = PersistCookieJar(
-    ignoreExpires: false,
-    storage: FileStorage('$appDocPath/.cookies/'),
-  );
-
-  sl.registerLazySingleton<CookieJar>(
-    () => persistCookieJar,
-  );
 
   sl.registerLazySingleton<Dio>(() {
     final dio = Dio(
@@ -95,17 +84,12 @@ Future<void> init() async {
       ),
     );
 
-    // Persistent Rails session cookies.
-    dio.interceptors.add(
-      CookieManager(sl<CookieJar>()),
-    );
-
-    // Automatically attaches the saved Rails auth token.
+    // Automatically attaches the saved Rails auth token and handles 401.
     dio.interceptors.add(
       AuthInterceptor(
         prefs: sl<SharedPreferences>(),
         onUnauthenticated: () {
-          // 401 handling will be implemented in Stage 2.
+          sl<AuthBloc>().add(SessionExpired());
         },
       ),
     );
@@ -212,7 +196,7 @@ Future<void> init() async {
   // 7. AUTHENTICATION
   // =========================================================
 
-  sl.registerFactory(
+  sl.registerLazySingleton<AuthBloc>(
     () => AuthBloc(
       repository: sl<AuthRepository>(),
     ),
@@ -230,32 +214,26 @@ Future<void> init() async {
 // HELPER FUNCTIONS (UNIFIED NETWORK CONFIG)
 // ===========================================================
 String getBaseUrl() {
-  // 1. ВЫСШИЙ ПРИОРИТЕТ: Ручной оверрайд через --dart-define=BASE_URL=...
-  // Пример для реального телефона: flutter run --dart-define=BASE_URL=http://192.168.1.127:3000
   const String customUrl = String.fromEnvironment('BASE_URL');
   if (customUrl.isNotEmpty) {
     return customUrl;
   }
 
-  // 2. PRODUCTION (RELEASE BUILD ДЛЯ GOOGLE PLAY)
-  // Включается автоматически при `flutter build appbundle --release`
   if (kReleaseMode) {
     return 'https://findway.pro';
   }
 
-  // 3. LOCAL DEVELOPMENT (DEBUG MODE)
   if (kIsWeb) {
     return 'http://localhost:3000';
   }
 
   if (Platform.isAndroid) {
-    // По умолчанию для Android в Debug — 10.0.2.2 (Loopback на localhost ПК)
     return 'http://10.0.2.2:3000';
   }
 
-  // Linux Desktop / iOS simulator
   return 'http://127.0.0.1:3000';
 }
+
 // ===========================================================
 // LOCALE REPOSITORY
 // ===========================================================
@@ -263,13 +241,76 @@ String getBaseUrl() {
 class LocaleRepository {
   final SharedPreferences prefs;
 
+  static const String _localeKey = 'locale';
+  static const String fallbackLocale = 'en';
+
+static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de', 
+'fr', 'it', 'es', 'pt', 'cz', 'sk', 'ro',
+ 'be_nl', 'be_fr', 'be_de', 'ca', 'us', 'mx'};
+  
   LocaleRepository(this.prefs);
 
+  /// Инициализирует и фиксирует локаль при первом запуске на основе языка ОС.
+  /// Если пользователь уже выбирал локаль ранее, сохранённое значение сохраняется.
+  Future<void> ensureInitialized() async {
+    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      return;
+    }
+
+    final resolved = resolveSystemLocale(PlatformDispatcher.instance.locale);
+    await setLocale(resolved);
+    debugPrint('[LocaleRepository] Initialized locale from OS: $resolved');
+  }
+
+  /// Маппит системную локаль ОС на поддерживаемый список FindWay с fallback на 'en'.
+  String resolveSystemLocale(Locale systemLocale) {
+    final lang = systemLocale.languageCode.trim().toLowerCase();
+    final country = (systemLocale.countryCode ?? '').trim().toUpperCase();
+
+    if (lang.isEmpty || lang == 'und') {
+      return fallbackLocale;
+    }
+
+    // Региональные локали из LocaleSelector
+    if (country == 'BE' && (lang == 'nl' || lang == 'fr' || lang == 'de')) {
+      return 'be_$lang';
+    }
+    if (country == 'US' && lang == 'en') {
+      return 'us';
+    }
+    if (country == 'CA' && (lang == 'en' || lang == 'fr')) {
+      return 'ca';
+    }
+    if (country == 'MX' && lang == 'es') {
+      return 'mx';
+    }
+
+    // Нормализация ISO-кода Чехии (cs -> cz) под LocaleSelector
+    if (lang == 'cs') {
+      return 'cz';
+    }
+
+    if (supportedLocales.contains(lang)) {
+      return lang;
+    }
+
+    return fallbackLocale;
+  }
+
   String getCachedLocale() {
-    return prefs.getString('locale') ?? 'uk';
+    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      return saved;
+    }
+    return fallbackLocale;
   }
 
   Future<void> setLocale(String locale) async {
-    await prefs.setString('locale', locale);
+    final normalized = locale.trim().toLowerCase();
+    final target = supportedLocales.contains(normalized)
+        ? normalized
+        : fallbackLocale;
+    await prefs.setString(_localeKey, target);
   }
 }

@@ -1,0 +1,58 @@
+{
+  "locale": "pt",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Termos de Serviço e Política de Privacidade",
+  "subtitle": "Resumo das disposições principais do FindWay.pro",
+  "close_button": "Fechar",
+  "full_version": {
+    "label": "Termos de Serviço completos (PT)",
+    "url": "https://findway.pro/pt/terms"
+  },
+  "child_safety": {
+    "label": "Padrões de Segurança Infantil (CSAE)",
+    "url": "https://findway.pro/pt/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "Aceito os Termos de Serviço e a Política de Privacidade",
+    "validation_error": "Deve aceitar os Termos de Serviço para continuar o registo"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. Disposições gerais e operador",
+      "content": "O FindWay.pro é operado por uma pessoa singular (Maksym Nenashev, Rzeszów, Polónia) ao abrigo de atividade económica não registada (art. 5.º da Lei dos Empresários da Polónia).",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Anúncios e conteúdo do utilizador",
+      "content": "O serviço disponibiliza ferramentas gratuitas para encontrar objetos perdidos e animais de estimação, bem como pesquisas não comerciais de pessoas desaparecidas. A publicação de informações falsas com conhecimento de causa e o spam são estritamente proibidos.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. Sem biometria humana e moderação",
+      "content": "O serviço NÃO utiliza reconhecimento facial e NÃO trata dados biométricos humanos (art. 9.º do RGPD). O reconhecimento de animais e objetos não constitui biometria humana.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Estatuto de prestador de serviços de alojamento (DSA)",
+      "content": "Ao abrigo do Regulamento dos Serviços Digitais da UE (Digital Services Act – DSA), o administrador atua como prestador de serviços de alojamento (sem moderação preventiva). Aplica-se o procedimento de notificação e ação (comunicações: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Jurisdição e RGPD",
+      "content": "Estes termos regem-se pela legislação polaca. A versão em língua polaca é juridicamente vinculativa. Os direitos dos utilizadores são regulados pelo RGPD.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Padrões de Segurança Infantil (CSAE)",
+      "content": "O FindWay.pro aplica uma política rigorosa de tolerância zero face a qualquer forma de abuso e exploração sexual infantil (CSAE). As violações são bloqueadas de imediato e comunicadas às autoridades competentes.",
+      "required": true
+    }
+  ]
+}

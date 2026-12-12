@@ -56,6 +56,8 @@ class GoogleLoginSubmitted extends AuthEvent {}
 
 class LogoutRequested extends AuthEvent {}
 
+class SessionExpired extends AuthEvent {}
+
 abstract class AuthState extends Equatable {
   const AuthState();
 
@@ -94,10 +96,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   AuthBloc({required this.repository}) : super(AuthInitial()) {
     on<CheckAuthStatus>((event, emit) async {
-      emit(AuthLoading());
-      try {
+      final hasToken = await repository.hasValidToken();
+      if (hasToken) {
         emit(AuthAuthenticated());
-      } catch (_) {
+      } else {
         emit(AuthInitial());
       }
     });
@@ -141,10 +143,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     on<LogoutRequested>((event, emit) async {
       try {
-        await repository.client.delete('/users/sign_out.json');
+        await repository.logout();
       } catch (_) {
-        // Ignore network errors during logout.
+        // Ignore network errors; local token is already cleared in finally.
       } finally {
+        emit(AuthInitial());
+      }
+    });
+
+    on<SessionExpired>((event, emit) async {
+      await repository.clearToken();
+      if (state is! AuthInitial) {
         emit(AuthInitial());
       }
     });

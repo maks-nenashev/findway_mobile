@@ -26,9 +26,9 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double bottomInset = MediaQuery.of(context).padding.bottom;
-
+//==============================================================================
     return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset + 12),
+      padding: EdgeInsets.only(bottom: bottomInset + 20), // Adjust for bottom inset and add extra padding
       child: Container(
         margin: const EdgeInsets.fromLTRB(40, 0, 40, 0),
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
