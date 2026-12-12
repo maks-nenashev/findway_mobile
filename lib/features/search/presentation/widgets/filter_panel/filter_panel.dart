@@ -105,8 +105,6 @@ class _FilterPanelState extends State<FilterPanel> {
           children: [
             _buildCategoryButtons(context, widget.activeCategory, widget.translations, widget.currentLocale),
             const SizedBox(height: 20),
-            _buildSearchField(context, widget.translations),
-            const SizedBox(height: 16),
             if (widget.filters != null) ...[
               Theme(
                 data: Theme.of(context).copyWith(
@@ -172,29 +170,6 @@ class _FilterPanelState extends State<FilterPanel> {
             if (widget.state is SearchSuccess)
               _buildResetFiltersButton(context, widget.currentLocale, widget.activeCategory, widget.translations),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchField(BuildContext context, Map<String, dynamic> translations) {
-    return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-      child: TextField(
-        style: const TextStyle(color: Colors.black),
-        decoration: InputDecoration(
-          hintText: translations['plac_title'] ?? 'Пошук...',
-          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.all(6.0),
-            child: ElevatedButton(
-              onPressed: () => context.read<SearchBloc>().add(const PerformSearch()),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF8A00)),
-              child: Text(translations['find'] ?? 'FIND', style: const TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 15),
         ),
       ),
     );

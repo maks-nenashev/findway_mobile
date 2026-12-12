@@ -38,6 +38,7 @@ class _SearchPageState extends State<SearchPage> {
   bool _isMenuVisible = true;
 
   // Animal Controllers
+  final TextEditingController _searchQueryController = TextEditingController();
   final TextEditingController _chipController = TextEditingController();
   final TextEditingController _passportController = TextEditingController();
   final TextEditingController _insuranceController = TextEditingController();
@@ -88,6 +89,7 @@ class _SearchPageState extends State<SearchPage> {
     _mainScrollController.dispose();
     _titleScrollController.dispose();
 
+    _searchQueryController.dispose();
     _chipController.dispose();
     _passportController.dispose();
     _insuranceController.dispose();
@@ -98,11 +100,102 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _resetGeoAndControllers() {
+    _searchQueryController.clear();
     _chipController.clear();
     _passportController.clear();
     _insuranceController.clear();
     _thingControllers.forEach((_, controller) => controller.clear());
   }
+
+void _openSearchSheet(BuildContext context, Map<String, dynamic> translations) {
+  final searchBloc = context.read<SearchBloc>();
+  final currentText = searchBloc.selectedValues['q[title_or_text_cont]']?.toString() ?? '';
+  _searchQueryController.text = currentText;
+  _searchQueryController.selection = TextSelection.fromPosition(
+    TextPosition(offset: _searchQueryController.text.length),
+  );
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF1E293B),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) {
+      return Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _searchQueryController,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(color: Colors.black),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                hintText: translations['plac_title'] ?? 'Пошук...',
+                prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.grey),
+                  onPressed: () {
+                    _searchQueryController.clear();
+                    searchBloc.add(const UpdateFilterValue(
+                      filterId: 'q[title_or_text_cont]',
+                      value: null,
+                    ));
+                  },
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onSubmitted: (val) {
+                final trimmed = val.trim();
+                searchBloc.add(UpdateFilterValue(
+                  filterId: 'q[title_or_text_cont]',
+                  value: trimmed.isEmpty ? null : trimmed,
+                ));
+                searchBloc.add(const PerformSearch());
+                Navigator.pop(sheetContext);
+              },
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  final trimmed = _searchQueryController.text.trim();
+                  searchBloc.add(UpdateFilterValue(
+                    filterId: 'q[title_or_text_cont]',
+                    value: trimmed.isEmpty ? null : trimmed,
+                  ));
+                  searchBloc.add(const PerformSearch());
+                  Navigator.pop(sheetContext);
+                },
+                icon: const Icon(Icons.search),
+                label: Text(translations['find'] ?? 'FIND'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF8A00),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +309,8 @@ class _SearchPageState extends State<SearchPage> {
                     onTap: (index) {
                       if (index == 0) {
                         context.read<SearchBloc>().add(ChangeTab(0));
+                      } else if (index == 1) {
+                        _openSearchSheet(context, translations);
                       } else if (index == 3) {
                         Navigator.push(
                           context,
