@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../injection_container.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart' as auth;
@@ -27,6 +28,7 @@ class _ProfilePageState extends State<ProfilePage> {
   static const Color _danger = Color(0xFFFF5A69);
   static const Color _pageBackground = Color(0xFFFFFFFF);
 
+  final ImagePicker _imagePicker = ImagePicker();
   Map<String, dynamic> _translations = const <String, dynamic>{};
 
   @override
@@ -47,10 +49,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final cleanLocale =
         widget.currentLocale.trim().toLowerCase().split(RegExp('[-_]')).first;
 
-    // 1. Загружаем словари перевода UI
     _loadTranslations(cleanLocale);
-
-    // 2. Уведомляем ProfileBloc о необходимости перезапросить данные с бэкенда на новой локали
     context.read<ProfileBloc>().add(FetchProfileEvent(locale: cleanLocale));
   }
 
@@ -191,6 +190,127 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _pickAndUploadAvatar(
+    BuildContext context,
+    ImageSource source,
+  ) async {
+    final profileBloc = context.read<ProfileBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final XFile? picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+
+      if (picked == null || !mounted) return;
+      profileBloc.add(UpdateAvatarRequested(filePath: picked.path));
+    } catch (e) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Failed to pick image: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  void _showAvatarOptions(BuildContext context) {
+    final profileBloc = context.read<ProfileBloc>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _navy,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: Color(0x4D00E5F2)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Text(
+                  _trExact('dashboard.avatar.title', 'PROFILE PHOTO')
+                      .toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'Orbitron',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_rounded, color: _cyan),
+                  title: Text(
+                    _trExact('dashboard.avatar.camera', 'Camera'),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _pickAndUploadAvatar(context, ImageSource.camera);
+                  },
+                ),
+                ListTile(
+                  leading:
+                      const Icon(Icons.photo_library_rounded, color: _green),
+                  title: Text(
+                    _trExact('dashboard.avatar.gallery', 'Gallery'),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _pickAndUploadAvatar(context, ImageSource.gallery);
+                  },
+                ),
+                const Divider(color: Colors.white12, height: 16),
+                ListTile(
+                  leading: const Icon(Icons.restore_rounded, color: _orange),
+                  title: Text(
+                    _trExact('dashboard.avatar.reset', 'Reset to default'),
+                    style: const TextStyle(color: _orange, fontSize: 14),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    profileBloc.add(const ResetAvatarRequested());
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _confirmDeleteAccount(BuildContext context) async {
     final profileBloc = context.read<ProfileBloc>();
 
@@ -273,6 +393,16 @@ class _ProfilePageState extends State<ProfilePage> {
                   behavior: SnackBarBehavior.floating,
                 ),
               );
+          } else if (state is ProfileAvatarError) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(state.message),
+                  backgroundColor: Colors.redAccent,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
           }
         },
         builder: (context, state) {
@@ -283,14 +413,23 @@ class _ProfilePageState extends State<ProfilePage> {
           }
 
           if (state is ProfileLoaded ||
+              state is ProfileAvatarUpdating ||
+              state is ProfileAvatarError ||
               state is ProfileDeleting ||
               state is ProfileDeleteError) {
             final isDeleting = state is ProfileDeleting;
+            final isAvatarUpdating = state is ProfileAvatarUpdating;
+            final isBusy = isDeleting || isAvatarUpdating;
+
             final dashboard = state is ProfileLoaded
                 ? state.dashboard
-                : state is ProfileDeleting
+                : state is ProfileAvatarUpdating
                     ? state.dashboard
-                    : (state as ProfileDeleteError).dashboard;
+                    : state is ProfileAvatarError
+                        ? state.dashboard
+                        : state is ProfileDeleting
+                            ? state.dashboard
+                            : (state as ProfileDeleteError).dashboard;
 
             return CustomScrollView(
               physics: const BouncingScrollPhysics(),
@@ -307,7 +446,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       color: _cyan,
                     ),
                     onPressed:
-                        isDeleting ? null : () => Navigator.of(context).pop(),
+                        isBusy ? null : () => Navigator.of(context).pop(),
                   ),
                   title: Text(
                     _tr('dashboard.index.profil', 'Profile').toUpperCase(),
@@ -326,7 +465,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         Icons.logout_rounded,
                         color: _danger,
                       ),
-                      onPressed: isDeleting
+                      onPressed: isBusy
                           ? null
                           : () => context
                               .read<auth.AuthBloc>()
@@ -351,7 +490,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: _buildHeader(dashboard.user),
+                  child: _buildHeader(
+                    context,
+                    dashboard.user,
+                    isUpdating: isAvatarUpdating,
+                  ),
                 ),
                 SliverToBoxAdapter(
                   child: _buildStats(
@@ -380,7 +523,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         OutlinedButton.icon(
-                          onPressed: isDeleting
+                          onPressed: isBusy
                               ? null
                               : () => context
                                   .read<auth.AuthBloc>()
@@ -410,7 +553,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                         const SizedBox(height: 14),
                         TextButton.icon(
-                          onPressed: isDeleting
+                          onPressed: isBusy
                               ? null
                               : () => _confirmDeleteAccount(context),
                           icon: isDeleting
@@ -474,7 +617,14 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildHeader(dynamic user) {
+  Widget _buildHeader(
+    BuildContext context,
+    dynamic user, {
+    required bool isUpdating,
+  }) {
+    final hasAvatar =
+        user.avatarUrl != null && user.avatarUrl.toString().isNotEmpty;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 18, 16, 22),
       padding: const EdgeInsets.all(20),
@@ -496,29 +646,71 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: SweepGradient(
-                colors: [_cyan, Color(0xFF3C82FF), _green, _cyan],
-              ),
-            ),
-            child: CircleAvatar(
-              radius: 37,
-              backgroundColor: _navy,
-              backgroundImage: (user.avatarUrl != null &&
-                      user.avatarUrl.toString().isNotEmpty)
-                  ? CachedNetworkImageProvider(user.avatarUrl.toString())
-                  : null,
-              child: (user.avatarUrl == null ||
-                      user.avatarUrl.toString().isEmpty)
-                  ? const Icon(
-                      Icons.person_rounded,
-                      size: 36,
-                      color: Colors.white70,
-                    )
-                  : null,
+          GestureDetector(
+            onTap: isUpdating ? null : () => _showAvatarOptions(context),
+            child: Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(
+                      colors: [_cyan, Color(0xFF3C82FF), _green, _cyan],
+                    ),
+                  ),
+                  child: CircleAvatar(
+                    radius: 37,
+                    backgroundColor: _navy,
+                    backgroundImage: hasAvatar
+                        ? CachedNetworkImageProvider(user.avatarUrl.toString())
+                        : null,
+                    child: !hasAvatar
+                        ? const Icon(
+                            Icons.person_rounded,
+                            size: 36,
+                            color: Colors.white70,
+                          )
+                        : null,
+                  ),
+                ),
+                if (isUpdating)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: _navy.withValues(alpha: 0.72),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: _cyan,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: _navy,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _cyan, width: 1.5),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        size: 13,
+                        color: _cyan,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 16),

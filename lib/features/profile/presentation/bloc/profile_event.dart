@@ -16,6 +16,19 @@ class FetchProfileEvent extends ProfileEvent {
   List<Object?> get props => [locale];
 }
 
+class UpdateAvatarRequested extends ProfileEvent {
+  final String filePath;
+
+  const UpdateAvatarRequested({required this.filePath});
+
+  @override
+  List<Object?> get props => [filePath];
+}
+
+class ResetAvatarRequested extends ProfileEvent {
+  const ResetAvatarRequested();
+}
+
 class DeleteAccountRequested extends ProfileEvent {
   const DeleteAccountRequested();
 }
