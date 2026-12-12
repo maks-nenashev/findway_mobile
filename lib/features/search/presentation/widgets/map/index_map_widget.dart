@@ -106,48 +106,71 @@ class _IndexMapWidgetState extends State<IndexMapWidget> {
       _applyGeoCenter(userLatLng, moveCamera: true);
     } catch (e) {
       debugPrint("[IndexMapWidget] Location Error: $e");
-      _showToast("Не удалось определить местоположение");
+final trans = widget.translations ?? const <String, dynamic>{};
+final String errText = trans['filters.location_error'] ?? trans['location_error'] ??
+    trans['map_index.location_error'] ??
+    trans['map_picker.location_error'] ??
+    'Could not determine location';
+_showToast(errText);
       if (mounted) setState(() => _isLocating = false);
     }
   }
 
-  void _showGpsDisabledDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.location_off_rounded, color: Color(0xFFFF8A00)),
-            SizedBox(width: 10),
-            Text("GPS выключен", style: TextStyle(color: Colors.white, fontSize: 16)),
-          ],
-        ),
-        content: const Text(
-          "Для поиска объектов поблизости необходимо включить геолокацию на устройстве.",
-          style: TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("ОТМЕНА", style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00F2FF),
-              foregroundColor: const Color(0xFF0F172A),
-            ),
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Geolocator.openLocationSettings();
-            },
-            child: const Text("ВКЛЮЧИТЬ GPS", style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
+void _showGpsDisabledDialog() {
+  final trans = widget.translations ?? const <String, dynamic>{};
+  final String title = trans['filters.gps_disabled_title'] ?? trans['gps_disabled_title'] ??
+      trans['map_index.gps_disabled_title'] ??
+      trans['map_picker.gps_disabled_title'] ??
+      'GPS is disabled';
+  final String body = trans['filters.gps_disabled_body'] ?? trans['gps_disabled_body'] ??
+      trans['map_index.gps_disabled_body'] ??
+      trans['map_picker.gps_disabled_body'] ??
+      'Enable location services on your device to search nearby.';
+  final String cancelLabel = trans['filters.gps_cancel'] ?? trans['gps_cancel'] ??
+      trans['map_index.gps_cancel'] ??
+      trans['map_picker.gps_cancel'] ??
+      'CANCEL';
+  final String enableLabel = trans['filters.gps_enable'] ?? trans['gps_enable'] ??
+      trans['map_index.gps_enable'] ??
+      trans['map_picker.gps_enable'] ??
+      'ENABLE GPS';
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: const Color(0xFF1E293B),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(
+        children: [
+          const Icon(Icons.location_off_rounded, color: Color(0xFFFF8A00)),
+          const SizedBox(width: 10),
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 16)),
         ],
       ),
-    );
-  }
+      content: Text(
+        body,
+        style: const TextStyle(color: Colors.white70, fontSize: 13),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(cancelLabel, style: const TextStyle(color: Colors.white54)),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF00F2FF),
+            foregroundColor: const Color(0xFF0F172A),
+          ),
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            Geolocator.openLocationSettings();
+          },
+          child: Text(enableLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ),
+      ],
+    ),
+  );
+}
 
   void _showToast(String message) {
     if (!mounted) return;
