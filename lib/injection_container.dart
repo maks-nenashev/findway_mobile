@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -242,19 +243,26 @@ class LocaleRepository {
   final SharedPreferences prefs;
 
   static const String _localeKey = 'locale';
+  static const String _translationsCachePrefix = 'ui_translations_';
   static const String fallbackLocale = 'en';
 
 static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de', 
-'fr', 'it', 'es', 'pt', 'cz', 'sk', 'ro',
+'fr', 'it', 'es', 'pt', 'cs', 'sk', 'ro',
  'be_nl', 'be_fr', 'be_de', 'ca', 'us', 'mx'};
   
   LocaleRepository(this.prefs);
 
   /// Инициализирует и фиксирует локаль при первом запуске на основе языка ОС.
   /// Если пользователь уже выбирал локаль ранее, сохранённое значение сохраняется.
+  static const Map<String, String> _legacyLocaleAliases = {'cz': 'cs'};
+
   Future<void> ensureInitialized() async {
-    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final rawSaved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final saved = _legacyLocaleAliases[rawSaved] ?? rawSaved;
     if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      if (rawSaved != saved) {
+        await prefs.setString(_localeKey, saved);
+      }
       return;
     }
 
@@ -286,11 +294,6 @@ static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de',
       return 'mx';
     }
 
-    // Нормализация ISO-кода Чехии (cs -> cz) под LocaleSelector
-    if (lang == 'cs') {
-      return 'cz';
-    }
-
     if (supportedLocales.contains(lang)) {
       return lang;
     }
@@ -299,7 +302,8 @@ static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de',
   }
 
   String getCachedLocale() {
-    final saved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final rawSaved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final saved = _legacyLocaleAliases[rawSaved] ?? rawSaved;
     if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
       return saved;
     }
@@ -307,10 +311,51 @@ static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de',
   }
 
   Future<void> setLocale(String locale) async {
-    final normalized = locale.trim().toLowerCase();
+    final raw = locale.trim().toLowerCase();
+    final normalized = _legacyLocaleAliases[raw] ?? raw;
     final target = supportedLocales.contains(normalized)
         ? normalized
         : fallbackLocale;
     await prefs.setString(_localeKey, target);
+  }
+
+  String _normalizeLocale(String locale) {
+    final raw = locale.trim().toLowerCase();
+    final normalized = _legacyLocaleAliases[raw] ?? raw;
+    return supportedLocales.contains(normalized) ? normalized : fallbackLocale;
+  }
+
+  Map<String, dynamic> getCachedTranslations(String locale) {
+    final key = '$_translationsCachePrefix${_normalizeLocale(locale)}';
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) {
+      return {};
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (e) {
+      debugPrint(
+        '[LocaleRepository] Failed to decode cached translations for $key: $e',
+      );
+    }
+    return {};
+  }
+
+  Future<void> setCachedTranslations(
+    String locale,
+    Map<String, dynamic> translations,
+  ) async {
+    if (translations.isEmpty) return;
+    final key = '$_translationsCachePrefix${_normalizeLocale(locale)}';
+    try {
+      await prefs.setString(key, jsonEncode(translations));
+    } catch (e) {
+      debugPrint(
+        '[LocaleRepository] Failed to cache translations for $key: $e',
+      );
+    }
   }
 }

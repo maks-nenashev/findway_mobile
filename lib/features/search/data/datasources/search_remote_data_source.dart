@@ -174,9 +174,20 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
       '/api/v1/search/$id',
       queryParameters: {'category': category, 'locale': locale},
     );
+    final statusCode = response.statusCode ?? 0;
     final data = response.data;
-    if (data is Map<String, dynamic>) {
-      final record = PostDetailModel.fromJson(data['record'] ?? {});
+
+    if (statusCode < 200 || statusCode >= 300) {
+      final errorMessage = data is Map && data['error'] != null
+          ? data['error'].toString()
+          : 'Failed to load post details (HTTP $statusCode)';
+      throw Exception(errorMessage);
+    }
+
+    if (data is Map<String, dynamic> && data['record'] is Map) {
+      final record = PostDetailModel.fromJson(
+        Map<String, dynamic>.from(data['record'] as Map),
+      );
       final translations = data['translations'] as Map<String, dynamic>? ?? {};
       return {'record': record, 'translations': translations};
     }

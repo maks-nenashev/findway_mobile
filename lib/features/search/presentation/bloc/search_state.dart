@@ -242,14 +242,16 @@ class SearchError extends SearchState {
 // ================= CREATE =================
 class PostCreateSuccess extends SearchState {
   final int postId;
+  final String category;
 
   const PostCreateSuccess({
     required this.postId,
+    required this.category,
     required super.currentLocale,
   });
 
   @override
-  List<Object?> get props => [...super.props, postId];
+  List<Object?> get props => [...super.props, postId, category];
 }
 
 class PostCreateError extends SearchState {

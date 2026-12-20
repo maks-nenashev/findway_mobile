@@ -30,7 +30,16 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
     debugPrint('Response data: ${response.data}');
     debugPrint('====================================');
 
+    final statusCode = response.statusCode ?? 0;
     final data = response.data;
+
+    if (statusCode < 200 || statusCode >= 300) {
+      final errorMessage = data is Map && data['error'] != null
+          ? data['error'].toString()
+          : 'Failed to load comments (HTTP $statusCode)';
+      throw Exception(errorMessage);
+    }
+
     if (data is! List) {
       throw FormatException(
         'Expected a JSON list for comments, got ${data.runtimeType}: $data',

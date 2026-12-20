@@ -28,15 +28,19 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   int _currentPage = 1;
   int _lastPage = 1;
   int _totalCount = 0;
+  int _loadRequestId = 0;
 
   String get currentLocale => _currentLocale;
   String get activeCategory => _activeCategory;
   Map<String, dynamic> get selectedValues => _selectedValues;
+  Map<String, dynamic> get cachedTranslations => _translationsCache;
 
   SearchBloc({
     required this.repository,
     required String initialLocale,
   })  : _currentLocale = initialLocale,
+        _translationsCache =
+            di.sl<di.LocaleRepository>().getCachedTranslations(initialLocale),
         super(SearchInitial(currentLocale: initialLocale)) {
     on<LoadFilters>(_onLoadFilters);
     on<ChangeLocale>(_onChangeLocale);
@@ -60,27 +64,39 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     LoadFilters event,
     Emitter<SearchState> emit,
   ) async {
+    final int requestId = ++_loadRequestId;
     final targetLocale =
         event.locale.isNotEmpty ? event.locale : _currentLocale;
+    final targetCategory = event.category;
+    final bool isLocaleChange = targetLocale != _currentLocale;
 
-    if (targetLocale != _currentLocale) {
-      _translationsCache = {};
-    }
+    final Map<String, dynamic> targetCached = isLocaleChange
+        ? di.sl<di.LocaleRepository>().getCachedTranslations(targetLocale)
+        : _translationsCache;
+    final Map<String, dynamic> loadingTranslations =
+        targetCached.isNotEmpty ? targetCached : _translationsCache;
 
-    _activeCategory = event.category;
+    _activeCategory = targetCategory;
     _selectedValues = {};
     _currentPage = 1;
 
+    emit(
+      SearchLoading(
+        currentLocale: targetLocale,
+        uiTranslations: loadingTranslations,
+      ),
+    );
+
     // 🛡 СИНХРОНИЗАЦИЯ ЛОКАЛИ: Фиксируем выбранный язык в SharedPreferences
     await di.sl<di.LocaleRepository>().setLocale(targetLocale);
-
-    emit(SearchLoading(uiTranslations: _translationsCache));
+    if (requestId != _loadRequestId) return;
 
     try {
       final data = await repository.getFiltersData(
-        category: _activeCategory,
+        category: targetCategory,
         locale: targetLocale,
       );
+      if (requestId != _loadRequestId) return;
 
       final incoming =
           (data['translations'] ?? {}) as Map<String, dynamic>;
@@ -89,16 +105,34 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // Предотвращает перезапись 'be_fr' / 'be_nl' на 'be', если бэкенд отдал короткий код.
       _currentLocale = targetLocale;
 
-      _translationsCache = {
-        ..._translationsCache,
-        ...incoming,
-      };
+      if (isLocaleChange) {
+        if (incoming.isNotEmpty) {
+          _translationsCache = Map<String, dynamic>.from(incoming);
+        } else if (targetCached.isNotEmpty) {
+          _translationsCache = Map<String, dynamic>.from(targetCached);
+        }
+      } else if (incoming.isNotEmpty) {
+        _translationsCache = {
+          ..._translationsCache,
+          ...incoming,
+        };
+      }
+
+      if (incoming.isNotEmpty) {
+        unawaited(
+          di.sl<di.LocaleRepository>().setCachedTranslations(
+                _currentLocale,
+                _translationsCache,
+              ),
+        );
+      }
 
       final searchResponse = await _executeSearch(
-        category: _activeCategory,
+        category: targetCategory,
         filters: _selectedValues,
         locale: _currentLocale, // Теперь строго 'be_fr' / 'be_nl'
       );
+      if (requestId != _loadRequestId) return;
 
       _cachedFilters =
           (data['filters'] as List?)?.cast<FilterModel>() ?? [];
@@ -112,7 +146,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         FiltersLoaded(
           filters: _cachedFilters,
           uiTranslations: _translationsCache,
-          currentCategory: _activeCategory,
+          currentCategory: targetCategory,
           results: _cachedResults,
           selectedValues: _selectedValues,
           currentLocale: _currentLocale,
@@ -122,10 +156,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     } catch (e) {
+      if (requestId != _loadRequestId) return;
       emit(
         SearchError(
           e.toString(),
-          currentLocale: targetLocale,
+          currentLocale: _currentLocale,
           uiTranslations: _translationsCache,
         ),
       );
@@ -139,19 +174,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     ChangeLocale event,
     Emitter<SearchState> emit,
   ) async {
-    if (_currentLocale != event.locale) {
-      _translationsCache = {};
-    }
-    _currentLocale = event.locale;
-
-    // 🛡 СИНХРОНИЗАЦИЯ ЛОКАЛИ: Записываем в SharedPreferences при смене языка
-    await di.sl<di.LocaleRepository>().setLocale(event.locale);
-
     add(
       LoadFilters(
-        category:
-            _activeCategory.isNotEmpty ? _activeCategory : 'people',
-        locale: _currentLocale,
+        category: _activeCategory,
+        locale: event.locale,
       ),
     );
   }
@@ -453,6 +479,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         emit(
           PostCreateSuccess(
             postId: result['id'],
+            category: event.category,
             currentLocale: _currentLocale,
           ),
         );

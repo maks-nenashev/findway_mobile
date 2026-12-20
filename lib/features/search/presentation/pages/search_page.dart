@@ -225,7 +225,10 @@ void _openSearchSheet(BuildContext context, Map<String, dynamic> translations) {
           }
         },
         builder: (context, state) {
-          final translations = _extractTranslations(state);
+          final rawTranslations = _extractTranslations(state);
+          final translations = rawTranslations.isNotEmpty
+              ? rawTranslations
+              : context.read<SearchBloc>().cachedTranslations;
           final currentLocale = _extractLocale(context, state, translations);
           final searchResults = _extractResults(state);
           final filters = _extractFilters(state);
@@ -269,10 +272,10 @@ void _openSearchSheet(BuildContext context, Map<String, dynamic> translations) {
 
                     if (!mounted) return;
 
-                    if (result is int) {
+                    if (result is ({int postId, String category})) {
                       searchBloc.add(LoadPostDetails(
-                          id: result,
-                          category: targetCategory,
+                          id: result.postId,
+                          category: result.category,
                           locale: searchBloc.currentLocale));
                       await navigator.push(
                         MaterialPageRoute(
@@ -284,7 +287,7 @@ void _openSearchSheet(BuildContext context, Map<String, dynamic> translations) {
                       searchBloc.add(LoadFilters(
                           category: targetCategory,
                           locale: searchBloc.currentLocale));
-                    } else if (result == true) {
+                    } else if (result == true || result == null) {
                       searchBloc.add(LoadFilters(
                           category: targetCategory,
                           locale: searchBloc.currentLocale));

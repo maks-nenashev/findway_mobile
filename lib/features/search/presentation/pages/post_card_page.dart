@@ -82,6 +82,14 @@ class PostCardPage extends StatelessWidget {
               final post = state.post;
               final tr = state.uiTranslations;
               final int postId = _getSafeInt(post, 'id');
+              if (postId <= 0) {
+                return Center(
+                  child: Text(
+                    tr['record_not_found']?.toString() ?? 'Post not found',
+                    style: const TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                );
+              }
               final String category = _getSafeString(post, 'category', fallback: initialCategory ?? 'people');
               final double? lat = _getSafeDouble(post, 'lat');
               final double? lng = _getSafeDouble(post, 'lng');

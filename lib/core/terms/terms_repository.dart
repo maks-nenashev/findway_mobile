@@ -25,7 +25,7 @@ class TermsRepository {
     'de': 'assets/terms/DE.json',
     'fr': 'assets/terms/FR.json',
     'it': 'assets/terms/IT.json',
-    'cz': 'assets/terms/CS.json',
+    'cs': 'assets/terms/CS.json',
     'sk': 'assets/terms/SK.json',
     'be_nl': 'assets/terms/BE_NL.json',
     'be_fr': 'assets/terms/BE_FR.json',
