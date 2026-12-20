@@ -9,6 +9,23 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthRepository {
+  // Invalidates pending authentication responses.
+  int _sessionEpoch = 0;
+
+  // Serialize persistent token mutations.
+  Future<void> _writes = Future<void>.value();
+
+  Future<void> _queueWrite(
+    Future<void> Function() action,
+  ) {
+    final task = _writes.then((_) => action());
+
+    // A failed operation must not block subsequent operations.
+    _writes = task.catchError((Object _) {});
+
+    return task;
+  }
+
   final Dio client;
   final SharedPreferences prefs;
 
@@ -43,6 +60,7 @@ class AuthRepository {
     String passwordConfirmation,
     bool termsAccepted,
   ) async {
+    final epoch = _sessionEpoch;
     try {
       final response = await client.post(
         '/users.json',
@@ -64,7 +82,7 @@ class AuthRepository {
 
       final status = response.statusCode ?? 0;
       if (status >= 200 && status < 300) {
-        await _saveTokenFromResponse(response);
+        await _saveTokenFromResponse(response, epoch);
         return registrationPendingKey;
       }
 
@@ -86,6 +104,7 @@ class AuthRepository {
   }
 
   Future<void> login(String email, String password) async {
+    final epoch = _sessionEpoch;
     try {
       final response = await client.post(
         '/api/v1/auth/login',
@@ -101,7 +120,7 @@ class AuthRepository {
       }
 
       // Validate the token received in this specific response.
-      if (!await _saveTokenFromResponse(response)) {
+      if (!await _saveTokenFromResponse(response, epoch)) {
         throw Exception(railsTokenMissingKey);
       }
 
@@ -118,6 +137,7 @@ class AuthRepository {
   }
 
   Future<void> loginWithGoogle() async {
+    final epoch = _sessionEpoch;
     try {
       debugPrint('[AuthRepository] Starting Google Sign-In');
 
@@ -149,7 +169,7 @@ class AuthRepository {
 
       // Preserve existing Rails-token storage behavior.
       // Validate the token received in this specific response.
-      if (!await _saveTokenFromResponse(response)) {
+      if (!await _saveTokenFromResponse(response, epoch)) {
         throw Exception(railsTokenMissingKey);
       }
 
@@ -161,7 +181,11 @@ class AuthRepository {
     }
   }
 
-  Future<bool> _saveTokenFromResponse(Response response) async {
+  Future<bool> _saveTokenFromResponse(
+    Response response,
+    int epoch,
+  ) async {
+    if (epoch != _sessionEpoch) return false;
     final dynamic body = response.data;
     String? token;
 
@@ -187,7 +211,17 @@ class AuthRepository {
     }
 
     // Confirm that the current token was stored successfully.
-    final saved = await prefs.setString(_tokenKey, token);
+    final value = token;
+
+    var saved = false;
+
+    await _queueWrite(() async {
+      if (epoch != _sessionEpoch) return;
+
+      saved = await prefs.setString(_tokenKey, value);
+    });
+
+    if (epoch != _sessionEpoch) return false;
 
     if (!saved) {
       throw Exception(serverErrorKey);
@@ -212,6 +246,7 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
+    _sessionEpoch++;
     try {
       await client.delete('/api/v1/auth/logout');
     } catch (_) {
@@ -226,7 +261,11 @@ class AuthRepository {
   }
 
   Future<void> clearToken() async {
-    await prefs.remove(_tokenKey);
+    _sessionEpoch++;
+
+    await _queueWrite(() async {
+      await prefs.remove(_tokenKey);
+    });
   }
 
   Future<bool> hasValidToken() async {
