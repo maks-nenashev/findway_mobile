@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>FindWay uses your location to show nearby reports on the map.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FindWay uses your camera to take profile photos and create reports.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FindWay allows you to select photos for your profile and reports.</string>
 </dict>
 </plist>

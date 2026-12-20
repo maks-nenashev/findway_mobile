@@ -100,9 +100,8 @@ class AuthRepository {
         throw Exception(_keyForStatus(status));
       }
 
-      await _saveTokenFromResponse(response);
-
-      if (!await hasValidToken()) {
+      // Validate the token received in this specific response.
+      if (!await _saveTokenFromResponse(response)) {
         throw Exception(railsTokenMissingKey);
       }
 
@@ -122,8 +121,7 @@ class AuthRepository {
     try {
       debugPrint('[AuthRepository] Starting Google Sign-In');
 
-      final GoogleSignInAccount? googleUser =
-          await _googleSignIn.signIn();
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
         throw Exception(googleCancelledKey);
@@ -150,9 +148,8 @@ class AuthRepository {
       }
 
       // Preserve existing Rails-token storage behavior.
-      await _saveTokenFromResponse(response);
-
-      if (!await hasValidToken()) {
+      // Validate the token received in this specific response.
+      if (!await _saveTokenFromResponse(response)) {
         throw Exception(railsTokenMissingKey);
       }
 
@@ -164,7 +161,7 @@ class AuthRepository {
     }
   }
 
-  Future<void> _saveTokenFromResponse(Response response) async {
+  Future<bool> _saveTokenFromResponse(Response response) async {
     final dynamic body = response.data;
     String? token;
 
@@ -184,10 +181,21 @@ class AuthRepository {
       }
     }
 
-    if (token != null && token.isNotEmpty) {
-      await prefs.setString(_tokenKey, token);
-      debugPrint('[AuthRepository] Rails auth token saved');
+    // A previous session must never validate a new login.
+    if (token == null || token.isEmpty) {
+      return false;
     }
+
+    // Confirm that the current token was stored successfully.
+    final saved = await prefs.setString(_tokenKey, token);
+
+    if (!saved) {
+      throw Exception(serverErrorKey);
+    }
+
+    debugPrint('[AuthRepository] Rails auth token saved');
+
+    return true;
   }
 
   String _keyForStatus(
