@@ -1,7 +1,7 @@
 name: findway_mobile
 description: Global humanitarian search platform.
 publish_to: 'none'
-version: 1.0.0+8
+version: 1.0.0+9
 
 environment:
   sdk: '>=3.1.0 <4.0.0'
@@ -15,7 +15,6 @@ dependencies:
   flutter_widget_from_html: ^0.15.0 # Для HTML-тегов от Rails
 
   file_selector: ^1.0.3
-  desktop_drop: ^0.4.4
   image_picker: ^1.1.2
   bootstrap_icons: ^1.10.0
 
@@ -38,9 +37,6 @@ dependencies:
   # Network & Data
   dio: ^5.4.0
   path_provider: ^2.1.1
-  drift: ^2.14.0
-  sqlite3_flutter_libs: ^0.5.18
-  dartz: ^0.10.1
   equatable: ^2.0.8
   shared_preferences: ^2.5.5
   intl: ^0.20.2
@@ -53,8 +49,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  drift_dev: ^2.14.0
-  build_runner: ^2.4.8
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
 
