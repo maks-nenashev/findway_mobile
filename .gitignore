@@ -52,3 +52,4 @@ app.*.map.json
 *.keystore
 upload-keystore.jks
 android/key.properties
+/snapshot.md
