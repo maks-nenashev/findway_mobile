@@ -1,3 +1,21 @@
+// =============================================================================
+// SAFE OPTIONAL DASHBOARD COLLECTIONS
+// =============================================================================
+//
+// Invalid optional collection entries must not prevent the user
+// from accessing the rest of the profile.
+//
+List<T> _parseOptionalList<T>(
+  dynamic value,
+  T Function(Map<String, dynamic>) parser,
+) {
+  if (value is! List) {
+    return <T>[];
+  }
+
+  return value.whereType<Map<String, dynamic>>().map(parser).toList();
+}
+
 // 1. ГЛАВНЫЙ КЛАСС
 class DashboardModel {
   final UserInfo user;
@@ -26,11 +44,15 @@ class DashboardModel {
     if (json == null) return DashboardModel.empty();
     return DashboardModel(
       user: UserInfo.fromJson(json['user']),
-      stats: UserStats.fromJson(json['stats']),
-      sections: (json['ads_sections'] as List?)
-              ?.map((s) => AdsSection.fromJson(s))
-              .toList() ??
-          [],
+      stats: UserStats.fromJson(
+        json['stats'] is Map<String, dynamic>
+            ? json['stats'] as Map<String, dynamic>
+            : null,
+      ),
+      sections: _parseOptionalList(
+        json['ads_sections'],
+        AdsSection.fromJson,
+      ),
     );
   }
 
@@ -117,17 +139,18 @@ class AdsSection {
   final String title;
   final List<AdItem> items;
 
-  AdsSection({required this.category, required this.title, required this.items});
+  AdsSection(
+      {required this.category, required this.title, required this.items});
 
   factory AdsSection.fromJson(Map<String, dynamic>? json) {
     if (json == null) return AdsSection(category: '', title: '', items: []);
     return AdsSection(
       category: json['category'] ?? '',
       title: json['title'] ?? '',
-      items: (json['items'] as List?)
-              ?.map((i) => AdItem.fromJson(i))
-              .toList() ??
-          [],
+      items: _parseOptionalList(
+        json['items'],
+        AdItem.fromJson,
+      ),
     );
   }
 }

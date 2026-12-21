@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../../../core/localization/locale_policy.dart';
 import '../models/dashboard_model.dart';
 
 class ProfileRepository {
@@ -7,7 +8,10 @@ class ProfileRepository {
   ProfileRepository({required this.client});
 
   Future<DashboardModel> getDashboard({required String locale}) async {
-    final cleanLocale = locale.trim().toLowerCase().split(RegExp('[-_]')).first;
+    final cleanLocale = LocalePolicy.normalize(
+      locale,
+      allowRegionalFallback: true,
+    );
     final response = await client.get(
       '/api/v1/dashboard',
       queryParameters: {
@@ -43,7 +47,12 @@ class ProfileRepository {
         return body['avatar_url']?.toString();
       }
 
-      throw Exception('Failed to update avatar');
+      throw Exception(
+        _responseErrorMessage(
+          response.data,
+          'Failed to update avatar',
+        ),
+      );
     } catch (e) {
       throw Exception(_extractErrorMessage(e, 'Failed to update avatar'));
     }
@@ -53,12 +62,22 @@ class ProfileRepository {
     try {
       final response = await client.delete('/api/v1/profile/avatar');
 
+      // HTTP 204 confirms a successful reset without an avatar URL.
+      if (response.statusCode == 204) {
+        return null;
+      }
+
       final dynamic body = response.data;
       if (response.statusCode == 200 && body is Map) {
         return body['avatar_url']?.toString();
       }
 
-      throw Exception('Failed to reset avatar');
+      throw Exception(
+        _responseErrorMessage(
+          response.data,
+          'Failed to reset avatar',
+        ),
+      );
     } catch (e) {
       throw Exception(_extractErrorMessage(e, 'Failed to reset avatar'));
     }
@@ -73,10 +92,31 @@ class ProfileRepository {
         return;
       }
 
-      throw Exception('Failed to delete account');
+      throw Exception(
+        _responseErrorMessage(
+          response.data,
+          'Failed to delete account',
+        ),
+      );
     } catch (e) {
       throw Exception(_extractErrorMessage(e, 'Failed to delete account'));
     }
+  }
+
+  // Preserve user-facing messages in HTTP responses accepted by Dio.
+  String _responseErrorMessage(
+    dynamic body,
+    String fallback,
+  ) {
+    if (body is Map) {
+      final message = body['error'];
+
+      if (message is String && message.trim().isNotEmpty) {
+        return message.trim();
+      }
+    }
+
+    return fallback;
   }
 
   String _extractErrorMessage(Object error, String fallback) {

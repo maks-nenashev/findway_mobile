@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/localization/locale_policy.dart';
 
 // --- CORE NETWORK IMPORTS ---
 import 'core/network/auth_interceptor.dart';
@@ -165,9 +166,11 @@ Future<void> init() async {
     ),
   );
 
-  sl.registerLazySingleton<NotificationBloc>(
+  // Lifecycle is owned by BlocProvider.create.
+  sl.registerFactory<NotificationBloc>(
     () => NotificationBloc(
       repository: sl<ChatRepository>(),
+      authBloc: sl<AuthBloc>(),
     ),
   );
 
@@ -244,17 +247,16 @@ class LocaleRepository {
 
   static const String _localeKey = 'locale';
   static const String _translationsCachePrefix = 'ui_translations_';
-  static const String fallbackLocale = 'en';
+  static const String fallbackLocale = LocalePolicy.fallbackLocale;
 
-static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de', 
-'fr', 'it', 'es', 'pt', 'cs', 'sk', 'ro',
- 'be_nl', 'be_fr', 'be_de', 'ca', 'us', 'mx'};
-  
+  static const Set<String> supportedLocales = LocalePolicy.supportedLocales;
+
   LocaleRepository(this.prefs);
 
   /// Инициализирует и фиксирует локаль при первом запуске на основе языка ОС.
   /// Если пользователь уже выбирал локаль ранее, сохранённое значение сохраняется.
-  static const Map<String, String> _legacyLocaleAliases = {'cz': 'cs'};
+  static const Map<String, String> _legacyLocaleAliases =
+      LocalePolicy.legacyAliases;
 
   Future<void> ensureInitialized() async {
     final rawSaved = prefs.getString(_localeKey)?.trim().toLowerCase();
@@ -311,22 +313,18 @@ static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de',
   }
 
   Future<void> setLocale(String locale) async {
-    final raw = locale.trim().toLowerCase();
-    final normalized = _legacyLocaleAliases[raw] ?? raw;
-    final target = supportedLocales.contains(normalized)
-        ? normalized
-        : fallbackLocale;
+    final target = normalizeLocale(locale);
     await prefs.setString(_localeKey, target);
   }
 
-  String _normalizeLocale(String locale) {
-    final raw = locale.trim().toLowerCase();
-    final normalized = _legacyLocaleAliases[raw] ?? raw;
-    return supportedLocales.contains(normalized) ? normalized : fallbackLocale;
+  /// Canonical locale normalization for storage,
+  /// search requests and translation cache keys.
+  String normalizeLocale(String locale) {
+    return LocalePolicy.normalize(locale);
   }
 
   Map<String, dynamic> getCachedTranslations(String locale) {
-    final key = '$_translationsCachePrefix${_normalizeLocale(locale)}';
+    final key = '$_translationsCachePrefix${normalizeLocale(locale)}';
     final raw = prefs.getString(key);
     if (raw == null || raw.isEmpty) {
       return {};
@@ -349,7 +347,7 @@ static const Set<String> supportedLocales = {'en', 'uk', 'pl', 'nl', 'de',
     Map<String, dynamic> translations,
   ) async {
     if (translations.isEmpty) return;
-    final key = '$_translationsCachePrefix${_normalizeLocale(locale)}';
+    final key = '$_translationsCachePrefix${normalizeLocale(locale)}';
     try {
       await prefs.setString(key, jsonEncode(translations));
     } catch (e) {

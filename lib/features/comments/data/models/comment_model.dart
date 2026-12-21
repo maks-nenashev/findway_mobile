@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class CommentModel {
   final int id;
   final String body;
@@ -26,16 +24,6 @@ class CommentModel {
     final rawUsername = userData?['username'];
     final rawAvatar = userData?['avatar_url'] ?? userData?['avatarUrl'];
 
-    // TEMPORARY DEBUG: inspect author fields returned by the API.
-    debugPrint('========== COMMENT MODEL DEBUG ==========');
-    debugPrint('Comment id: ${json['id']}');
-    debugPrint('Comment user_id: ${json['user_id']}');
-    debugPrint('COMMENT USER: ${json['user']}');
-    debugPrint('COMMENT AUTHOR: ${json['author']}');
-    debugPrint('Resolved username: $rawUsername');
-    debugPrint('Resolved avatar URL: $rawAvatar');
-    debugPrint('=========================================');
-
     final username = rawUsername?.toString().trim();
     final avatar = rawAvatar?.toString().trim();
 
@@ -51,11 +39,33 @@ class CommentModel {
               json['createdAt'] ??
               '')
           .toString(),
-      canEdit:
-          permissions?['can_edit'] == true || permissions?['canEdit'] == true,
-      canDelete: permissions?['can_delete'] == true ||
-          permissions?['canDelete'] == true,
+      canEdit: _readPermission(
+        permissions,
+        'can_edit',
+        'canEdit',
+      ),
+      canDelete: _readPermission(
+        permissions,
+        'can_delete',
+        'canDelete',
+      ),
     );
+  }
+
+  // Canonical Rails permissions take priority over legacy aliases.
+  // Missing or malformed values must not grant access.
+  static bool _readPermission(
+    Map<String, dynamic>? permissions,
+    String canonicalKey,
+    String legacyKey,
+  ) {
+    if (permissions == null) return false;
+
+    if (permissions.containsKey(canonicalKey)) {
+      return permissions[canonicalKey] == true;
+    }
+
+    return permissions[legacyKey] == true;
   }
 
   static Map<String, dynamic>? _asMap(dynamic value) {
