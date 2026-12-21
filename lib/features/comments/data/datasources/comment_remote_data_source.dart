@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../models/comment_model.dart';
 
@@ -16,24 +15,25 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
 
   CommentRemoteDataSourceImpl({required this.client});
 
-  // TEMPORARY DEBUG: GET comments
   @override
   Future<List<CommentModel>> getComments(int parentId, String type) async {
     final url = _buildUrl(parentId, type);
-    debugPrint('📡 [GET COMMENTS] $url');
 
     final response = await client.get(url);
 
-    debugPrint('========== COMMENTS DEBUG ==========');
-    debugPrint('Response type: ${response.data.runtimeType}');
-    debugPrint('Response status: ${response.statusCode}');
-    debugPrint('Response data: ${response.data}');
-    debugPrint('====================================');
-
+    final statusCode = response.statusCode ?? 0;
     final data = response.data;
+
+    if (statusCode < 200 || statusCode >= 300) {
+      final errorMessage = data is Map && data['error'] != null
+          ? data['error'].toString()
+          : 'Failed to load comments (HTTP $statusCode)';
+      throw Exception(errorMessage);
+    }
+
     if (data is! List) {
       throw FormatException(
-        'Expected a JSON list for comments, got ${data.runtimeType}: $data',
+        'Expected a JSON list for comments, got ${data.runtimeType}',
       );
     }
 
@@ -53,7 +53,6 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
     String body,
   ) async {
     final url = _buildUrl(parentId, type);
-    debugPrint('📡 [POST COMMENT] $url');
 
     final response = await client.post(
       url,
@@ -62,33 +61,73 @@ class CommentRemoteDataSourceImpl implements CommentRemoteDataSource {
       },
     );
 
-    debugPrint('========== CREATE COMMENT DEBUG ==========');
-    debugPrint('Response status: ${response.statusCode}');
-    debugPrint('Response data: ${response.data}');
-    debugPrint('==========================================');
-
-    return Map<String, dynamic>.from(response.data as Map);
+    return _mutationResponse(
+      response,
+      operation: 'create',
+    );
   }
 
   @override
   Future<Map<String, dynamic>> updateComment(int commentId, String body) async {
     final url = '/api/v1/comments/$commentId';
-    debugPrint('📡 [PATCH COMMENT] $url');
     final response = await client.patch(
       url,
       data: {
         'comment': {'body': body}
       },
     );
-    return Map<String, dynamic>.from(response.data as Map);
+    return _mutationResponse(
+      response,
+      operation: 'update',
+      allowNoContent: true,
+    );
   }
 
   @override
   Future<Map<String, dynamic>> deleteComment(int commentId) async {
     final url = '/api/v1/comments/$commentId';
-    debugPrint('📡 [DELETE COMMENT] $url');
     final response = await client.delete(url);
-    return Map<String, dynamic>.from(response.data as Map);
+    return _mutationResponse(
+      response,
+      operation: 'delete',
+      allowNoContent: true,
+    );
+  }
+
+  // ==========================================================================
+  // MUTATION RESPONSE CONTRACT
+  // ==========================================================================
+  Map<String, dynamic> _mutationResponse(
+    Response<dynamic> response, {
+    required String operation,
+    bool allowNoContent = false,
+  }) {
+    final statusCode = response.statusCode ?? 0;
+
+    // Preserve the original Rails error response for upstream handling.
+    if (statusCode < 200 || statusCode >= 300) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+        error: 'Failed to $operation comment (HTTP $statusCode)',
+      );
+    }
+
+    // Successful update/delete may return no response body.
+    if (allowNoContent && statusCode == 204) {
+      return <String, dynamic>{};
+    }
+
+    final data = response.data;
+
+    if (data is! Map) {
+      throw FormatException(
+        'Unexpected comment $operation response format',
+      );
+    }
+
+    return Map<String, dynamic>.from(data);
   }
 
   String _buildUrl(int id, String type) {

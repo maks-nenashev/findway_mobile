@@ -1,5 +1,4 @@
-// lib/features/search/presentation/pages/post_card_page.dart
-
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -83,6 +82,14 @@ class PostCardPage extends StatelessWidget {
               final post = state.post;
               final tr = state.uiTranslations;
               final int postId = _getSafeInt(post, 'id');
+              if (postId <= 0) {
+                return Center(
+                  child: Text(
+                    tr['record_not_found']?.toString() ?? 'Post not found',
+                    style: const TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                );
+              }
               final String category = _getSafeString(post, 'category', fallback: initialCategory ?? 'people');
               final double? lat = _getSafeDouble(post, 'lat');
               final double? lng = _getSafeDouble(post, 'lng');
@@ -98,7 +105,7 @@ class PostCardPage extends StatelessWidget {
                   builder: (pageContext) {
                     return CustomScrollView(
                       slivers: [
-                        _buildGallery(post),
+                        _buildGallery(context, post),
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
@@ -204,7 +211,7 @@ class PostCardPage extends StatelessWidget {
     return _buildMetadataCard(
       title: tr['animal_identifiers'] ??
           tr['senses.show.animal_identifiers'] ??
-          'ІДЕНТИФІКАТОРИ ТВАРИНИ',
+          'Animals Identification',
       metadata: meta,
       icon: Icons.pets_outlined,
     );
@@ -220,9 +227,9 @@ class PostCardPage extends StatelessWidget {
     if (meta.isEmpty) return const SizedBox.shrink();
 
     return _buildMetadataCard(
-      title: tr['thing_details'] ??
-          tr['things.show.details'] ??
-          'ХАРАКТЕРИСТИКИ ВЕЩИ',
+      title: tr['thing_metadata'] ??
+          tr['title_metadata'] ??
+          'Identification thing',
       metadata: meta,
       icon: Icons.inventory_2_outlined,
     );
@@ -348,30 +355,6 @@ class PostCardPage extends StatelessWidget {
     );
   }
 
-  Widget _specRow(String label, String value, Color valueColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              color: valueColor,
-              fontFamily: 'Monospace',
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _mapCategory(String? rawType) {
     final type = rawType?.toLowerCase() ?? 'article';
 
@@ -382,13 +365,43 @@ class PostCardPage extends StatelessWidget {
     return 'people';
   }
 
-  Widget _buildGallery(dynamic post) {
+  Widget _buildGallery(BuildContext context, dynamic post) {
     final List<String> images = _getSafeList(post, 'images');
 
     return SliverAppBar(
       expandedHeight: 350.0,
       pinned: true,
       backgroundColor: const Color(0xFF0A0E14),
+      leading: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.75),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFF00F2FF),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF00F2FF).withValues(alpha: 0.45),
+                blurRadius: 10,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: Color(0xFF00F2FF),
+              size: 18,
+            ),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+        ),
+      ),
       flexibleSpace: FlexibleSpaceBar(
         background: _PostDetailsGallery(images: images),
       ),
@@ -407,7 +420,7 @@ class PostCardPage extends StatelessWidget {
     return Row(
       children: [
         CircleAvatar(
-          backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+          backgroundImage: avatarUrl != null ? CachedNetworkImageProvider(avatarUrl, maxWidth: 150, maxHeight: 150) : null,
           child: avatarUrl == null ? const Icon(Icons.person) : null,
         ),
         const SizedBox(width: 12),
@@ -770,18 +783,7 @@ class _PostDetailsGalleryState extends State<_PostDetailsGallery> {
           controller: _pageController,
           itemCount: widget.images.length,
           onPageChanged: (page) => setState(() => _currentPage = page),
-          itemBuilder: (context, index) => Image.network(
-            widget.images[index],
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: Colors.grey[800],
-              child: const Icon(
-                Icons.broken_image,
-                color: Colors.white54,
-                size: 40,
-              ),
-            ),
-          ),
+          itemBuilder: (context, index) => CachedNetworkImage(imageUrl: widget.images[index], fit: BoxFit.cover, memCacheWidth: 1080, placeholder: (_, __) => Container(color: const Color(0xFF1E293B)), errorWidget: (_, __, ___) => Container(color: Colors.grey[800], child: const Icon(Icons.broken_image, color: Colors.white54, size: 40))),
         ),
         Positioned(
           bottom: 20,

@@ -56,6 +56,8 @@ class GoogleLoginSubmitted extends AuthEvent {}
 
 class LogoutRequested extends AuthEvent {}
 
+class SessionExpired extends AuthEvent {}
+
 abstract class AuthState extends Equatable {
   const AuthState();
 
@@ -92,27 +94,47 @@ class AuthError extends AuthState {
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository repository;
 
+  // Generation of the current authentication session.
+  int _sessionEpoch = 0;
+
+  // Number of active session termination operations.
+  int _ending = 0;
+
   AuthBloc({required this.repository}) : super(AuthInitial()) {
     on<CheckAuthStatus>((event, emit) async {
-      emit(AuthLoading());
-      try {
+      if (_ending > 0) return;
+
+      final epoch = _sessionEpoch;
+      final hasToken = await repository.hasValidToken();
+      if (epoch != _sessionEpoch || emit.isDone) return;
+
+      if (hasToken) {
         emit(AuthAuthenticated());
-      } catch (_) {
+      } else {
         emit(AuthInitial());
       }
     });
 
     on<LoginSubmitted>((event, emit) async {
+      if (_ending > 0) return;
+
+      final epoch = _sessionEpoch;
       emit(AuthLoading());
       try {
         await repository.login(event.email, event.password);
+        if (epoch != _sessionEpoch || emit.isDone) return;
+
         emit(AuthAuthenticated());
       } catch (e) {
+        if (epoch != _sessionEpoch || emit.isDone) return;
         emit(AuthError(_messageKey(e)));
       }
     });
 
     on<RegisterSubmitted>((event, emit) async {
+      if (_ending > 0) return;
+
+      final epoch = _sessionEpoch;
       emit(AuthLoading());
       try {
         final messageKey = await repository.register(
@@ -122,29 +144,55 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           event.passwordConfirmation,
           event.termsAccepted,
         );
+        if (epoch != _sessionEpoch || emit.isDone) return;
+
         debugPrint('[AuthBloc] Registration succeeded: $messageKey');
         emit(AuthRegistrationSuccess(messageKey));
       } catch (e) {
+        if (epoch != _sessionEpoch || emit.isDone) return;
         emit(AuthError(_messageKey(e)));
       }
     });
 
     on<GoogleLoginSubmitted>((event, emit) async {
+      if (_ending > 0) return;
+
+      final epoch = _sessionEpoch;
       emit(AuthLoading());
       try {
         await repository.loginWithGoogle();
+        if (epoch != _sessionEpoch || emit.isDone) return;
+
         emit(AuthAuthenticated());
       } catch (e) {
+        if (epoch != _sessionEpoch || emit.isDone) return;
         emit(AuthError(_messageKey(e)));
       }
     });
 
     on<LogoutRequested>((event, emit) async {
+      _sessionEpoch++;
+      _ending++;
       try {
-        await repository.client.delete('/users/sign_out.json');
+        await repository.logout();
       } catch (_) {
-        // Ignore network errors during logout.
+        // Ignore network errors; local token is already cleared in finally.
       } finally {
+        _ending--;
+        emit(AuthInitial());
+      }
+    });
+
+    on<SessionExpired>((event, emit) async {
+      _sessionEpoch++;
+      _ending++;
+
+      try {
+        await repository.clearToken();
+      } finally {
+        _ending--;
+      }
+      if (state is! AuthInitial) {
         emit(AuthInitial());
       }
     });

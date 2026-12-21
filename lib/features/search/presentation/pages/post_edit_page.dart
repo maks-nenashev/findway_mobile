@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 // =============================================================================
 // FILE: lib/features/search/presentation/pages/post_edit_page.dart
 // LAYER: Presentation Layer (Page / Form)
@@ -365,16 +366,7 @@ class _PostEditPageState extends State<PostEditPage> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      url,
-                      width: 90,
-                      height: 90,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 90, height: 90, color: Colors.grey,
-                        child: const Icon(Icons.broken_image),
-                      ),
-                    ),
+                    child: CachedNetworkImage(imageUrl: url, width: 90, height: 90, fit: BoxFit.cover, memCacheWidth: 250, placeholder: (_, __) => Container(width: 90, height: 90, color: const Color(0xFF1E293B)), errorWidget: (_, __, ___) => Container(width: 90, height: 90, color: Colors.grey, child: const Icon(Icons.broken_image))),
                   ),
                   _buildRemoveButton(() {
                     setState(() => _existingImages.removeAt(index));

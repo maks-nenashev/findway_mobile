@@ -6,7 +6,9 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dio/dio.dart' show DioException;
 
+import '../../../../injection_container.dart' as di;
 import 'search_event.dart';
 import 'search_state.dart';
 import '../../domain/repositories/search_repository.dart';
@@ -27,15 +29,42 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   int _currentPage = 1;
   int _lastPage = 1;
   int _totalCount = 0;
+  int _loadRequestId = 0;
+
+  // Shared generation for all search result requests.
+  int _resultId = 0;
+
+  // Independent generation for post detail requests.
+  int _detailsRequestId = 0;
+
+  // Synchronizes search with category metadata loading.
+  Completer<bool>? _metadataReady;
 
   String get currentLocale => _currentLocale;
   String get activeCategory => _activeCategory;
+
+  // ==========================================================
+  // ACTIVE TAB — SINGLE SOURCE OF TRUTH
+  // ==========================================================
+
+  /// Derive the active tab from the current search filter.
+  /// Supports integer and string Rails choice identifiers.
+  /// Preserve the existing default tab when no filter is set.
+  int get _activeTabIndex {
+    final choiceId = _selectedValues['q[choice_id_eq]'];
+
+    return choiceId?.toString() == '1' ? 0 : 1;
+  }
+
   Map<String, dynamic> get selectedValues => _selectedValues;
+  Map<String, dynamic> get cachedTranslations => _translationsCache;
 
   SearchBloc({
     required this.repository,
     required String initialLocale,
   })  : _currentLocale = initialLocale,
+        _translationsCache =
+            di.sl<di.LocaleRepository>().getCachedTranslations(initialLocale),
         super(SearchInitial(currentLocale: initialLocale)) {
     on<LoadFilters>(_onLoadFilters);
     on<ChangeLocale>(_onChangeLocale);
@@ -51,7 +80,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<ChangePage>(_onChangePage);
   }
 
-  // ===========================================================================
+// ===========================================================================
   // LOAD FILTERS
   // ===========================================================================
 
@@ -59,40 +88,95 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     LoadFilters event,
     Emitter<SearchState> emit,
   ) async {
-    final targetLocale =
-        event.locale.isNotEmpty ? event.locale : _currentLocale;
+    final int requestId = ++_loadRequestId;
 
-    _activeCategory = event.category;
-    _selectedValues = {};
-    _currentPage = 1;
+    final resultId = ++_resultId;
 
-    emit(SearchLoading(uiTranslations: _translationsCache));
+    final ready = Completer<bool>();
+
+    _metadataReady = ready;
 
     try {
+      final localeRepository = di.sl<di.LocaleRepository>();
+
+      final targetLocale = localeRepository.normalizeLocale(
+        event.locale.trim().isNotEmpty ? event.locale : _currentLocale,
+      );
+      final targetCategory = event.category;
+      final bool isLocaleChange = targetLocale != _currentLocale;
+
+      final Map<String, dynamic> targetCached = isLocaleChange
+          ? di.sl<di.LocaleRepository>().getCachedTranslations(targetLocale)
+          : _translationsCache;
+      final Map<String, dynamic> loadingTranslations =
+          Map<String, dynamic>.from(targetCached);
+
+      _activeCategory = targetCategory;
+      _selectedValues = {};
+      _currentPage = 1;
+
+      emit(
+        SearchLoading(
+          currentLocale: targetLocale,
+          uiTranslations: loadingTranslations,
+        ),
+      );
+
+      // 🛡 СИНХРОНИЗАЦИЯ ЛОКАЛИ: Фиксируем выбранный язык в SharedPreferences
+      await di.sl<di.LocaleRepository>().setLocale(targetLocale);
+      if (requestId != _loadRequestId) return;
+
       final data = await repository.getFiltersData(
-        category: _activeCategory,
+        category: targetCategory,
         locale: targetLocale,
       );
+      if (requestId != _loadRequestId) return;
 
-      final incoming =
-          (data['translations'] ?? {}) as Map<String, dynamic>;
+      final incoming = (data['translations'] ?? {}) as Map<String, dynamic>;
 
-      _currentLocale =
-          incoming['locale_code']?.toString() ?? targetLocale;
+      // ✅ ФИКС: Источник истины — выбранная пользователем локаль (targetLocale).
+      // Предотвращает перезапись 'be_fr' / 'be_nl' на 'be', если бэкенд отдал короткий код.
+      _currentLocale = targetLocale;
 
-      _translationsCache = {
-        ..._translationsCache,
-        ...incoming,
-      };
+      if (isLocaleChange) {
+        if (incoming.isNotEmpty) {
+          _translationsCache = Map<String, dynamic>.from(incoming);
+        } else {
+          _translationsCache = Map<String, dynamic>.from(targetCached);
+        }
+      } else if (incoming.isNotEmpty) {
+        _translationsCache = {
+          ..._translationsCache,
+          ...incoming,
+        };
+      }
+
+      if (incoming.isNotEmpty) {
+        unawaited(
+          di.sl<di.LocaleRepository>().setCachedTranslations(
+                _currentLocale,
+                _translationsCache,
+              ),
+        );
+      }
+
+      _cachedFilters = (data['filters'] as List?)?.cast<FilterModel>() ?? [];
+
+      // Metadata is now available to pending searches.
+      ready.complete(true);
+      _metadataReady = null;
+
+      // A newer search may already be waiting.
+      if (resultId != _resultId || emit.isDone) return;
 
       final searchResponse = await _executeSearch(
-        category: _activeCategory,
+        category: targetCategory,
         filters: _selectedValues,
-        locale: _currentLocale,
+        locale: _currentLocale, // Теперь строго 'be_fr' / 'be_nl'
       );
+      if (requestId != _loadRequestId) return;
 
-      _cachedFilters =
-          (data['filters'] as List?)?.cast<FilterModel>() ?? [];
+      if (resultId != _resultId || emit.isDone) return;
 
       _cachedResults = searchResponse.results;
       _currentPage = searchResponse.currentPage;
@@ -103,43 +187,48 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         FiltersLoaded(
           filters: _cachedFilters,
           uiTranslations: _translationsCache,
-          currentCategory: _activeCategory,
+          currentCategory: targetCategory,
           results: _cachedResults,
           selectedValues: _selectedValues,
           currentLocale: _currentLocale,
-
-          // ВАЖНО: без этих полей UI показывал 1 / 1 и Total: 0.
           currentPage: _currentPage,
           lastPage: _lastPage,
           totalCount: _totalCount,
         ),
       );
     } catch (e) {
+      if (requestId != _loadRequestId || emit.isDone) return;
+
+      if (ready.isCompleted && resultId != _resultId) return;
       emit(
         SearchError(
           e.toString(),
-          currentLocale: targetLocale,
+          currentLocale: _currentLocale,
           uiTranslations: _translationsCache,
         ),
       );
+    } finally {
+      if (!ready.isCompleted) {
+        ready.complete(false);
+      }
+
+      if (identical(_metadataReady, ready)) {
+        _metadataReady = null;
+      }
     }
   }
 
   // ===========================================================================
   // CHANGE LOCALE
   // ===========================================================================
-
-  void _onChangeLocale(
+  Future<void> _onChangeLocale(
     ChangeLocale event,
     Emitter<SearchState> emit,
-  ) {
-    _currentLocale = event.locale;
-
+  ) async {
     add(
       LoadFilters(
-        category:
-            _activeCategory.isNotEmpty ? _activeCategory : 'people',
-        locale: _currentLocale,
+        category: _activeCategory,
+        locale: event.locale,
       ),
     );
   }
@@ -147,13 +236,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // ===========================================================================
   // UPDATE FILTER VALUE
   // ===========================================================================
-
   void _onUpdateFilterValue(
     UpdateFilterValue event,
     Emitter<SearchState> emit,
   ) {
     _selectedValues = Map<String, dynamic>.from(_selectedValues);
-    _selectedValues[event.filterId] = event.value;
+    if (event.value == null) {
+      _selectedValues.remove(event.filterId);
+    } else {
+      _selectedValues[event.filterId] = event.value;
+    }
 
     if (state is FiltersLoaded) {
       emit(
@@ -219,10 +311,18 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // UPDATE POST
   // ===========================================================================
 
+  final Set<String> _updatingPostKeys = {};
+
   Future<void> _onUpdatePost(
     UpdatePost event,
     Emitter<SearchState> emit,
   ) async {
+    // IDs may overlap between different Rails categories.
+    final operationKey = '${event.category.toLowerCase()}:${event.postId}';
+
+    // Ignore duplicate operations while this record is pending.
+    if (!_updatingPostKeys.add(operationKey)) return;
+
     try {
       await repository.updatePost(
         postId: event.postId,
@@ -245,6 +345,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       emit(const PostUpdateSuccess());
     } catch (e) {
       emit(PostUpdateError(e.toString()));
+    } finally {
+      // Release the record after success or failure.
+      _updatingPostKeys.remove(operationKey);
     }
   }
 
@@ -256,11 +359,28 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     PerformSearch event,
     Emitter<SearchState> emit,
   ) async {
-    _selectedValues['page'] = 1;
+    // Every new search invalidates older search results.
+    final resultId = ++_resultId;
+
+    final pending = _metadataReady;
+
+    // Wait until current category metadata is available.
+    if (pending != null && !(await pending.future)) {
+      return;
+    }
+
+    if (resultId != _resultId || emit.isDone) return;
+
+    // Reset pagination without mutating previous states.
+    _selectedValues = {
+      ..._selectedValues,
+      'page': 1,
+    };
     _currentPage = 1;
 
     emit(
       ResultsLoading(
+        tabIndex: _activeTabIndex,
         currentLocale: _currentLocale,
         uiTranslations: _translationsCache,
         filters: _cachedFilters,
@@ -271,11 +391,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
     try {
       final searchResponse = await _executeSearch(
-        category:
-            _activeCategory.isNotEmpty ? _activeCategory : 'people',
+        category: _activeCategory.isNotEmpty ? _activeCategory : 'people',
         filters: _selectedValues,
         locale: _currentLocale,
       );
+
+      if (resultId != _resultId || emit.isDone) return;
 
       _cachedResults = searchResponse.results;
       _currentPage = searchResponse.currentPage;
@@ -285,6 +406,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       emit(
         SearchSuccess(
           _cachedResults,
+          tabIndex: _activeTabIndex,
           currentLocale: _currentLocale,
           uiTranslations: _translationsCache,
           filters: _cachedFilters,
@@ -295,6 +417,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     } catch (e) {
+      if (resultId != _resultId || emit.isDone) return;
+
       emit(
         SearchError(
           e.toString(),
@@ -315,8 +439,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   ) {
     final choiceId = event.index == 0 ? 1 : 2;
 
-    _selectedValues['q[choice_id_eq]'] = choiceId;
-    _selectedValues['page'] = 1;
+    // Preserve previously emitted BLoC states.
+    _selectedValues = {
+      ..._selectedValues,
+      'q[choice_id_eq]': choiceId,
+      'page': 1,
+    };
 
     if (state is FiltersLoaded) {
       emit(
@@ -345,6 +473,16 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     LoadPostDetails event,
     Emitter<SearchState> emit,
   ) async {
+    // Invalidate all previously requested post details.
+    final detailsId = ++_detailsRequestId;
+
+    // Opening post details invalidates pending search results.
+    // Prevent stale searches from replacing the active post.
+    final searchId = ++_resultId;
+
+    bool isStale() =>
+        detailsId != _detailsRequestId || searchId != _resultId || emit.isDone;
+
     emit(
       PostDetailsLoading(
         currentLocale: event.locale,
@@ -359,8 +497,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         locale: event.locale,
       );
 
-      final incoming =
-          (data['translations'] ?? {}) as Map<String, dynamic>;
+      // Reject stale responses before mutating cache.
+      if (isStale()) return;
+
+      final incoming = (data['translations'] ?? {}) as Map<String, dynamic>;
 
       _translationsCache = {
         ..._translationsCache,
@@ -377,6 +517,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     } catch (e) {
+      // Ignore failures from superseded requests.
+      if (isStale()) return;
+
       emit(
         SearchError(
           e.toString(),
@@ -395,9 +538,13 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     RestoreSearch event,
     Emitter<SearchState> emit,
   ) {
+    // Returning to search invalidates pending post details.
+    _detailsRequestId++;
+
     emit(
       SearchSuccess(
         _cachedResults,
+        tabIndex: _activeTabIndex,
         currentLocale: _currentLocale,
         uiTranslations: _translationsCache,
         filters: _cachedFilters,
@@ -413,10 +560,17 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // CREATE POST
   // ===========================================================================
 
+  bool _isCreatingPost = false;
+
   Future<void> _onCreatePost(
     CreatePost event,
     Emitter<SearchState> emit,
   ) async {
+    // At most one publication may be active in this BLoC.
+    if (_isCreatingPost) return;
+
+    _isCreatingPost = true;
+
     try {
       final result = await repository.createPost(
         category: event.category,
@@ -438,25 +592,46 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         emit(
           PostCreateSuccess(
             postId: result['id'],
+            category: event.category,
             currentLocale: _currentLocale,
           ),
         );
       } else {
         emit(
           PostCreateError(
-            error: (result['errors'] as List?)?.join(', ') ??
-                'Creation failed',
+            error: (result['errors'] as List?)?.join(', ') ?? 'Creation failed',
             currentLocale: _currentLocale,
           ),
         );
       }
     } catch (e) {
+      String message = e.toString();
+
+      // Preserve Rails validation errors from an unsuccessful HTTP response.
+      if (e is DioException && e.response?.statusCode == 422) {
+        final data = e.response?.data;
+
+        if (data is Map && data['errors'] is List) {
+          final errors = (data['errors'] as List)
+              .whereType<String>()
+              .where((error) => error.trim().isNotEmpty)
+              .toList();
+
+          if (errors.isNotEmpty) {
+            message = errors.join(', ');
+          }
+        }
+      }
+
       emit(
         PostCreateError(
-          error: e.toString(),
+          error: message,
           currentLocale: _currentLocale,
         ),
       );
+    } finally {
+      // Always release the guard after success or failure.
+      _isCreatingPost = false;
     }
   }
 
@@ -464,10 +639,18 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   // DELETE POST
   // ===========================================================================
 
+  final Set<String> _deletingPostKeys = {};
+
   Future<void> _onDeletePost(
     DeletePost event,
     Emitter<SearchState> emit,
   ) async {
+    // IDs may overlap between different Rails categories.
+    final operationKey = '${event.category.toLowerCase()}:${event.postId}';
+
+    // Ignore duplicate operations while this record is pending.
+    if (!_deletingPostKeys.add(operationKey)) return;
+
     try {
       await repository.deletePost(event.postId, event.category);
 
@@ -485,6 +668,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           uiTranslations: _translationsCache,
         ),
       );
+    } finally {
+      // Release the record after success or failure.
+      _deletingPostKeys.remove(operationKey);
     }
   }
 
@@ -496,11 +682,24 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     ChangePage event,
     Emitter<SearchState> emit,
   ) async {
+    // Every new search invalidates older search results.
+    final resultId = ++_resultId;
+
+    final pending = _metadataReady;
+
+    // Wait until current category metadata is available.
+    if (pending != null && !(await pending.future)) {
+      return;
+    }
+
+    if (resultId != _resultId || emit.isDone) return;
+
     _selectedValues = Map<String, dynamic>.from(_selectedValues);
     _selectedValues['page'] = event.page;
 
     emit(
       ResultsLoading(
+        tabIndex: _activeTabIndex,
         currentLocale: _currentLocale,
         uiTranslations: _translationsCache,
         filters: _cachedFilters,
@@ -511,11 +710,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
     try {
       final searchResponse = await _executeSearch(
-        category:
-            _activeCategory.isNotEmpty ? _activeCategory : 'people',
+        category: _activeCategory.isNotEmpty ? _activeCategory : 'people',
         filters: _selectedValues,
         locale: _currentLocale,
       );
+
+      if (resultId != _resultId || emit.isDone) return;
 
       _cachedResults = searchResponse.results;
       _currentPage = searchResponse.currentPage;
@@ -525,6 +725,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       emit(
         SearchSuccess(
           _cachedResults,
+          tabIndex: _activeTabIndex,
           currentLocale: _currentLocale,
           uiTranslations: _translationsCache,
           filters: _cachedFilters,
@@ -535,6 +736,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     } catch (e) {
+      if (resultId != _resultId || emit.isDone) return;
+
       emit(
         SearchError(
           e.toString(),
@@ -554,9 +757,25 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     required Map<String, dynamic> filters,
     required String locale,
   }) async {
+    // Create an independent snapshot of outgoing filters.
+    // Preserve local UI preferences and previously emitted states.
+    final requestFilters = Map<String, dynamic>.from(filters);
+
+    // A geographic search requires both coordinates.
+    // Zero and negative coordinates remain valid.
+    final hasLatitude = requestFilters['search_lat'] != null;
+    final hasLongitude = requestFilters['search_lng'] != null;
+
+    // Never submit an orphaned radius or incomplete coordinates.
+    if (!hasLatitude || !hasLongitude) {
+      requestFilters.remove('search_lat');
+      requestFilters.remove('search_lng');
+      requestFilters.remove('radius_km');
+    }
+
     final dynamic rawResult = await repository.search(
       category: category,
-      filters: filters,
+      filters: requestFilters,
       locale: locale,
     );
 
@@ -580,9 +799,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             ) ??
             1,
         totalCount: int.tryParse(
-              (pagination['total'] ??
-                      pagination['count'] ??
-                      resultsList.length)
+              (pagination['total'] ?? pagination['count'] ?? resultsList.length)
                   .toString(),
             ) ??
             resultsList.length,
@@ -592,8 +809,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     if (rawResult is List) {
       return _SearchResponseDTO(
         results: rawResult,
-        currentPage:
-            int.tryParse(filters['page']?.toString() ?? '1') ?? 1,
+        currentPage: int.tryParse(filters['page']?.toString() ?? '1') ?? 1,
         lastPage: 1,
         totalCount: rawResult.length,
       );

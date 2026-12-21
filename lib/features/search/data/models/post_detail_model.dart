@@ -17,18 +17,18 @@ class PostDetailModel extends Equatable {
   final String? category; // 'people', 'animals', 'things'
   final String createdAt;
   final String local;
-  
+
   // 👉 Геолокация и адрес (Необходимы для ShowMapWidget)
   final String address;
   final double? lat;
   final double? lng;
-  
+
   // 👉 Специфика животных (JSONB: chip_number, passport_number, insurance_policy_id)
   final Map<String, dynamic> animalMetadata;
 
   // 👉 Специфика вещей (JSONB: brand_model, vin, license_plate, imei, serial_number, etc.)
   final Map<String, dynamic> thingMetadata;
-  
+
   // 👉 Вложенные сущности и медиа
   final List<String> images;
   final AuthorModel author;
@@ -60,12 +60,16 @@ class PostDetailModel extends Equatable {
     // 1. Парсинг широты (lat / latitude)
     final double? parsedLat = json['lat'] != null
         ? double.tryParse(json['lat'].toString())
-        : (json['latitude'] != null ? double.tryParse(json['latitude'].toString()) : null);
+        : (json['latitude'] != null
+            ? double.tryParse(json['latitude'].toString())
+            : null);
 
     // 2. Парсинг долготы (lng / longitude)
     final double? parsedLng = json['lng'] != null
         ? double.tryParse(json['lng'].toString())
-        : (json['longitude'] != null ? double.tryParse(json['longitude'].toString()) : null);
+        : (json['longitude'] != null
+            ? double.tryParse(json['longitude'].toString())
+            : null);
 
     // 3. Извлечение JSONB-поля animal_metadata
     final Map<String, dynamic> parsedAnimalMeta = json['animal_metadata'] is Map
@@ -79,24 +83,42 @@ class PostDetailModel extends Equatable {
             ? Map<String, dynamic>.from(json['things_metadata'])
             : {});
 
+    // Optional API collections must not invalidate the entire post.
+    final rawImages = json['images'];
+    final rawComments = json['comments'];
+
     return PostDetailModel(
       id: json['id'] as int? ?? 0,
       title: json['title']?.toString() ?? '',
       text: json['text']?.toString() ?? '',
-      category: json['category']?.toString() ?? json['type']?.toString() ?? json['commentable_type']?.toString(),
-      createdAt: json['created_at_formatted']?.toString() ?? json['created_at']?.toString() ?? '',
+      category: json['category']?.toString() ??
+          json['type']?.toString() ??
+          json['commentable_type']?.toString(),
+      createdAt: json['created_at_formatted']?.toString() ??
+          json['created_at']?.toString() ??
+          '',
       local: json['local']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       lat: parsedLat,
       lng: parsedLng,
       animalMetadata: parsedAnimalMeta,
       thingMetadata: parsedThingMeta,
-      images: List<String>.from(json['images'] ?? []),
+      images: rawImages is List
+          ? rawImages.whereType<String>().toList()
+          : <String>[],
       author: AuthorModel.fromJson(json['author'] is Map ? json['author'] : {}),
-      comments: (json['comments'] as List? ?? [])
-          .map((c) => CommentModel.fromJson(c is Map ? Map<String, dynamic>.from(c) : {}))
-          .toList(),
-      permissions: PermissionsModel.fromJson(json['permissions'] is Map ? json['permissions'] : {}),
+      comments: rawComments is List
+          ? rawComments
+              .whereType<Map>()
+              .map(
+                (comment) => CommentModel.fromJson(
+                  Map<String, dynamic>.from(comment),
+                ),
+              )
+              .toList()
+          : <CommentModel>[],
+      permissions: PermissionsModel.fromJson(
+          json['permissions'] is Map ? json['permissions'] : {}),
     );
   }
 
@@ -167,8 +189,10 @@ class CommentModel extends Equatable {
   });
 
   factory CommentModel.fromJson(Map<String, dynamic> json) {
-    final userData = json['user'] is Map ? json['user'] as Map<String, dynamic> : null;
-    final authorData = json['author'] is Map ? json['author'] as Map<String, dynamic> : null;
+    final userData =
+        json['user'] is Map ? json['user'] as Map<String, dynamic> : null;
+    final authorData =
+        json['author'] is Map ? json['author'] as Map<String, dynamic> : null;
 
     final String extractedUsername = userData?['username']?.toString() ??
         authorData?['username']?.toString() ??
@@ -186,13 +210,16 @@ class CommentModel extends Equatable {
       username: extractedUsername,
       avatarUrl: extractedAvatar,
       body: json['body']?.toString() ?? '',
-      createdAt: json['created_at_formatted']?.toString() ?? json['created_at']?.toString() ?? '',
+      createdAt: json['created_at_formatted']?.toString() ??
+          json['created_at']?.toString() ??
+          '',
       canDelete: permissionDelete,
     );
   }
 
   @override
-  List<Object?> get props => [id, username, avatarUrl, body, createdAt, canDelete];
+  List<Object?> get props =>
+      [id, username, avatarUrl, body, createdAt, canDelete];
 }
 
 // =============================================================================

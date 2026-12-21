@@ -30,7 +30,7 @@ class MessageModel {
       'id': id,
       'body': body,
       'sender_id': senderId,
-      'created_at': createdAt.toIso8601String(),
+      'created_at': createdAt.toUtc().toIso8601String(),
       'read': isRead,
     };
   }

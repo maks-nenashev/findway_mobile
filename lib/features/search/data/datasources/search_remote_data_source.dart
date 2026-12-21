@@ -39,14 +39,13 @@ abstract class SearchRemoteDataSource {
     required int localId,
     required int choiceId,
     int? catId,
-    
+
     // 👉 Геолокация и идентификаторы (JSONB)
     double? latitude,
     double? longitude,
     String? address,
     Map<String, dynamic>? animalMetadata,
     Map<String, dynamic>? thingMetadata,
-    
     required String locale,
     required List<String> imagePaths,
   });
@@ -59,14 +58,13 @@ abstract class SearchRemoteDataSource {
     required int localId,
     required int choiceId,
     int? catId,
-    
+
     // 👉 Геолокация и идентификаторы (JSONB)
     double? latitude,
     double? longitude,
     String? address,
     Map<String, dynamic>? animalMetadata,
     Map<String, dynamic>? thingMetadata,
-    
     required String locale,
     required List<String> existingImages,
     required List<String> newImagePaths,
@@ -113,18 +111,30 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     final filtersResponse = results[0];
     final metaResponse = results[1];
 
+    // Dio may be configured to accept selected non-2xx statuses.
+    // The main filters request must still complete successfully.
+    final filtersStatus = filtersResponse.statusCode ?? 0;
+
+    if (filtersStatus < 200 || filtersStatus >= 300) {
+      throw Exception(
+        'Failed to load filters (HTTP $filtersStatus)',
+      );
+    }
+
     final filtersData = filtersResponse.data;
     final metaData = metaResponse.data;
 
     if (filtersData is Map<String, dynamic>) {
       final List rawFilters = filtersData['filters'] ?? [];
-      final filters = rawFilters.map((json) => FilterModel.fromJson(json)).toList();
-      final baseTranslations = filtersData['translations'] is Map 
-          ? Map<String, dynamic>.from(filtersData['translations']) 
+      final filters =
+          rawFilters.map((json) => FilterModel.fromJson(json)).toList();
+      final baseTranslations = filtersData['translations'] is Map
+          ? Map<String, dynamic>.from(filtersData['translations'])
           : <String, dynamic>{};
-      final metaTranslations = (metaData is Map<String, dynamic> && metaData['translations'] is Map)
-          ? Map<String, dynamic>.from(metaData['translations'])
-          : <String, dynamic>{};
+      final metaTranslations =
+          (metaData is Map<String, dynamic> && metaData['translations'] is Map)
+              ? Map<String, dynamic>.from(metaData['translations'])
+              : <String, dynamic>{};
 
       final combinedTranslations = {
         ...baseTranslations,
@@ -146,21 +156,35 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     required String locale,
   }) async {
     final Map<String, dynamic> queryParameters = {
+      ...filters,
+
+      // Explicit request context has priority over dynamic filters.
       'category': category,
       'locale': locale,
-      ...filters,
     };
 
-    if (queryParameters.containsKey('sort') && queryParameters['sort'] is String) {
+    if (queryParameters.containsKey('sort') &&
+        queryParameters['sort'] is String) {
       final sortVal = queryParameters['sort'] as String;
       if (sortVal.contains('_')) {
         final parts = sortVal.split('_');
-        queryParameters['sort_by'] = parts.sublist(0, parts.length - 1).join('_');
+        queryParameters['sort_by'] =
+            parts.sublist(0, parts.length - 1).join('_');
         queryParameters['order'] = parts.last;
       }
     }
 
-    final response = await client.get('/api/v1/search', queryParameters: queryParameters);
+    final response =
+        await client.get('/api/v1/search', queryParameters: queryParameters);
+    // Never interpret an HTTP error payload as search results.
+    final statusCode = response.statusCode ?? 0;
+
+    if (statusCode < 200 || statusCode >= 300) {
+      throw Exception(
+        'Failed to execute search (HTTP $statusCode)',
+      );
+    }
+
     return response.data;
   }
 
@@ -174,9 +198,20 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
       '/api/v1/search/$id',
       queryParameters: {'category': category, 'locale': locale},
     );
+    final statusCode = response.statusCode ?? 0;
     final data = response.data;
-    if (data is Map<String, dynamic>) {
-      final record = PostDetailModel.fromJson(data['record'] ?? {});
+
+    if (statusCode < 200 || statusCode >= 300) {
+      final errorMessage = data is Map && data['error'] != null
+          ? data['error'].toString()
+          : 'Failed to load post details (HTTP $statusCode)';
+      throw Exception(errorMessage);
+    }
+
+    if (data is Map<String, dynamic> && data['record'] is Map) {
+      final record = PostDetailModel.fromJson(
+        Map<String, dynamic>.from(data['record'] as Map),
+      );
       final translations = data['translations'] as Map<String, dynamic>? ?? {};
       return {'record': record, 'translations': translations};
     }
@@ -202,9 +237,15 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     final normalizedCategory = category.toLowerCase();
     String? subCategoryKey;
     switch (normalizedCategory) {
-      case 'people': subCategoryKey = 'live_id'; break;
-      case 'animals': subCategoryKey = 'cat_id'; break;
-      case 'things': subCategoryKey = 'phone_id'; break;
+      case 'people':
+        subCategoryKey = 'live_id';
+        break;
+      case 'animals':
+        subCategoryKey = 'cat_id';
+        break;
+      case 'things':
+        subCategoryKey = 'phone_id';
+        break;
     }
 
     final Map<String, dynamic> data = {
@@ -233,10 +274,26 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
 
     final formData = FormData.fromMap(data);
     for (final path in imagePaths) {
-      formData.files.add(MapEntry('images[]', await MultipartFile.fromFile(path, filename: p.basename(path))));
+      formData.files.add(MapEntry('images[]',
+          await MultipartFile.fromFile(path, filename: p.basename(path))));
     }
 
-    final response = await client.post('/api/v1/posts', data: formData, options: Options(headers: {'Accept': 'application/json'}));
+    final response = await client.post('/api/v1/posts',
+        data: formData,
+        options: Options(headers: {'Accept': 'application/json'}));
+    // A JSON error payload must never be treated as successful creation.
+    // Preserve the original Rails response for upstream error handling.
+    final statusCode = response.statusCode ?? 0;
+
+    if (statusCode < 200 || statusCode >= 300) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+        error: 'Failed to create post (HTTP $statusCode)',
+      );
+    }
+
     final resData = response.data;
     if (resData is Map<String, dynamic>) return resData;
     throw Exception("Invalid response format on createPost");
@@ -263,9 +320,15 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     final normalizedCategory = category.toLowerCase();
     String? subCategoryKey;
     switch (normalizedCategory) {
-      case 'people': subCategoryKey = 'live_id'; break;
-      case 'animals': subCategoryKey = 'cat_id'; break;
-      case 'things': subCategoryKey = 'phone_id'; break;
+      case 'people':
+        subCategoryKey = 'live_id';
+        break;
+      case 'animals':
+        subCategoryKey = 'cat_id';
+        break;
+      case 'things':
+        subCategoryKey = 'phone_id';
+        break;
     }
 
     final Map<String, dynamic> data = {
@@ -299,12 +362,8 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     final formData = FormData.fromMap(data);
 
     for (final path in newImagePaths) {
-      formData.files.add(
-        MapEntry(
-          'new_images[]',
-          await MultipartFile.fromFile(path, filename: p.basename(path))
-        )
-      );
+      formData.files.add(MapEntry('new_images[]',
+          await MultipartFile.fromFile(path, filename: p.basename(path))));
     }
 
     final response = await client.patch(
@@ -321,9 +380,9 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
   @override
   Future<void> deletePost(int postId, String category) async {
     final response = await client.delete(
-      '/api/v1/posts/$postId', 
+      '/api/v1/posts/$postId',
       queryParameters: {
-        'category': category, 
+        'category': category,
       },
       options: Options(
         headers: {'Accept': 'application/json'},

@@ -10,11 +10,13 @@ import 'data/terms_document.dart';
 class TermsDialog extends StatelessWidget {
   final TermsDocument document;
   final VoidCallback? onOpenFullDocument;
+  final VoidCallback? onOpenChildSafety;
 
   const TermsDialog({
     super.key,
     required this.document,
     this.onOpenFullDocument,
+    this.onOpenChildSafety,
   });
 
   static const Color _surface = Color(0xFF1E293B);
@@ -25,18 +27,22 @@ class TermsDialog extends StatelessWidget {
     BuildContext context, {
     required TermsDocument document,
     VoidCallback? onOpenFullDocument,
+    VoidCallback? onOpenChildSafety,
   }) {
     return showDialog<void>(
       context: context,
       builder: (_) => TermsDialog(
         document: document,
         onOpenFullDocument: onOpenFullDocument,
+        onOpenChildSafety: onOpenChildSafety,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final childSafety = document.childSafety;
+
     return AlertDialog(
       backgroundColor: _surface,
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
@@ -108,6 +114,25 @@ class TermsDialog extends StatelessWidget {
                       ),
                     ),
                     child: Text(document.fullVersion.label),
+                  ),
+                ),
+              ],
+              if (onOpenChildSafety != null && childSafety != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: onOpenChildSafety,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _accent,
+                      side: BorderSide(
+                        color: _accent.withValues(alpha: 0.5),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(childSafety.label),
                   ),
                 ),
               ],

@@ -1,12 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:cookie_jar/cookie_jar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:path_provider/path_provider.dart';
+import 'core/localization/locale_policy.dart';
 
 // --- CORE NETWORK IMPORTS ---
 import 'core/network/auth_interceptor.dart';
@@ -50,25 +50,16 @@ Future<void> init() async {
     () => sharedPreferences,
   );
 
+  final localeRepository = LocaleRepository(sl<SharedPreferences>());
+  await localeRepository.ensureInitialized();
+
   sl.registerLazySingleton<LocaleRepository>(
-    () => LocaleRepository(sl<SharedPreferences>()),
+    () => localeRepository,
   );
 
   // =========================================================
-  // 2. SESSION STORAGE AND NETWORK
+  // 2. NETWORK (TOKEN-BASED API)
   // =========================================================
-
-  final appDocDir = await getApplicationDocumentsDirectory();
-  final String appDocPath = appDocDir.path;
-
-  final persistCookieJar = PersistCookieJar(
-    ignoreExpires: false,
-    storage: FileStorage('$appDocPath/.cookies/'),
-  );
-
-  sl.registerLazySingleton<CookieJar>(
-    () => persistCookieJar,
-  );
 
   sl.registerLazySingleton<Dio>(() {
     final dio = Dio(
@@ -80,24 +71,27 @@ Future<void> init() async {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
-
-        // Preserve the existing behavior: HTTP 4xx responses are
-        // returned as Response objects instead of DioException.
         validateStatus: (status) => status != null && status < 500,
       ),
     );
 
-    // Persistent Rails session cookies.
+    // Dynamic Accept-Language Header Interceptor
     dio.interceptors.add(
-      CookieManager(sl<CookieJar>()),
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final locale = sl<LocaleRepository>().getCachedLocale();
+          options.headers['Accept-Language'] = locale;
+          return handler.next(options);
+        },
+      ),
     );
 
-    // Automatically attaches the saved Rails auth token.
+    // Automatically attaches the saved Rails auth token and handles 401.
     dio.interceptors.add(
       AuthInterceptor(
         prefs: sl<SharedPreferences>(),
         onUnauthenticated: () {
-          // 401 handling will be implemented in Stage 2.
+          sl<AuthBloc>().add(SessionExpired());
         },
       ),
     );
@@ -172,9 +166,11 @@ Future<void> init() async {
     ),
   );
 
-  sl.registerLazySingleton<NotificationBloc>(
+  // Lifecycle is owned by BlocProvider.create.
+  sl.registerFactory<NotificationBloc>(
     () => NotificationBloc(
       repository: sl<ChatRepository>(),
+      authBloc: sl<AuthBloc>(),
     ),
   );
 
@@ -204,7 +200,7 @@ Future<void> init() async {
   // 7. AUTHENTICATION
   // =========================================================
 
-  sl.registerFactory(
+  sl.registerLazySingleton<AuthBloc>(
     () => AuthBloc(
       repository: sl<AuthRepository>(),
     ),
@@ -219,42 +215,29 @@ Future<void> init() async {
 }
 
 // ===========================================================
-// HELPER FUNCTIONS
+// HELPER FUNCTIONS (UNIFIED NETWORK CONFIG)
 // ===========================================================
-
 String getBaseUrl() {
-  // 1. Высший приоритет: явный URL из флага сборки (--dart-define=BASE_URL=...)
   const String customUrl = String.fromEnvironment('BASE_URL');
   if (customUrl.isNotEmpty) {
     return customUrl;
   }
 
-  // 2. Web-платформа
+  if (kReleaseMode) {
+    return 'https://findway.pro';
+  }
+
   if (kIsWeb) {
     return 'http://localhost:3000';
   }
 
-  // 3. Android (Физическое устройство / Эмулятор)
   if (Platform.isAndroid) {
-    // Флаг для туннеля ADB Reverse (по умолчанию выключен, чтобы не зависеть от сокета ADB)
-    const bool useAdbReverse = bool.fromEnvironment('ADB_REVERSE', defaultValue: false);
-    if (useAdbReverse) {
-      return 'http://localhost:3000';
-    }
-
-    // Флаг для Android Emulator (AVD)
-    const bool isEmulator = bool.fromEnvironment('EMULATOR', defaultValue: false);
-    if (isEmulator) {
-      return 'http://10.0.2.2:3000';
-    }
-
-    // По умолчанию для физического телефона — прямой IP ThinkPad в локальной сети
-    return 'http://192.168.1.127:3000';
+    return 'http://10.0.2.2:3000';
   }
 
-  // 4. Linux Desktop / iOS
   return 'http://127.0.0.1:3000';
 }
+
 // ===========================================================
 // LOCALE REPOSITORY
 // ===========================================================
@@ -262,9 +245,115 @@ String getBaseUrl() {
 class LocaleRepository {
   final SharedPreferences prefs;
 
+  static const String _localeKey = 'locale';
+  static const String _translationsCachePrefix = 'ui_translations_';
+  static const String fallbackLocale = LocalePolicy.fallbackLocale;
+
+  static const Set<String> supportedLocales = LocalePolicy.supportedLocales;
+
   LocaleRepository(this.prefs);
 
+  /// Инициализирует и фиксирует локаль при первом запуске на основе языка ОС.
+  /// Если пользователь уже выбирал локаль ранее, сохранённое значение сохраняется.
+  static const Map<String, String> _legacyLocaleAliases =
+      LocalePolicy.legacyAliases;
+
+  Future<void> ensureInitialized() async {
+    final rawSaved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final saved = _legacyLocaleAliases[rawSaved] ?? rawSaved;
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      if (rawSaved != saved) {
+        await prefs.setString(_localeKey, saved);
+      }
+      return;
+    }
+
+    final resolved = resolveSystemLocale(PlatformDispatcher.instance.locale);
+    await setLocale(resolved);
+    debugPrint('[LocaleRepository] Initialized locale from OS: $resolved');
+  }
+
+  /// Маппит системную локаль ОС на поддерживаемый список FindWay с fallback на 'en'.
+  String resolveSystemLocale(Locale systemLocale) {
+    final lang = systemLocale.languageCode.trim().toLowerCase();
+    final country = (systemLocale.countryCode ?? '').trim().toUpperCase();
+
+    if (lang.isEmpty || lang == 'und') {
+      return fallbackLocale;
+    }
+
+    // Региональные локали из LocaleSelector
+    if (country == 'BE' && (lang == 'nl' || lang == 'fr' || lang == 'de')) {
+      return 'be_$lang';
+    }
+    if (country == 'US' && lang == 'en') {
+      return 'us';
+    }
+    if (country == 'CA' && (lang == 'en' || lang == 'fr')) {
+      return 'ca';
+    }
+    if (country == 'MX' && lang == 'es') {
+      return 'mx';
+    }
+
+    if (supportedLocales.contains(lang)) {
+      return lang;
+    }
+
+    return fallbackLocale;
+  }
+
   String getCachedLocale() {
-    return prefs.getString('locale') ?? 'uk';
+    final rawSaved = prefs.getString(_localeKey)?.trim().toLowerCase();
+    final saved = _legacyLocaleAliases[rawSaved] ?? rawSaved;
+    if (saved != null && saved.isNotEmpty && supportedLocales.contains(saved)) {
+      return saved;
+    }
+    return fallbackLocale;
+  }
+
+  Future<void> setLocale(String locale) async {
+    final target = normalizeLocale(locale);
+    await prefs.setString(_localeKey, target);
+  }
+
+  /// Canonical locale normalization for storage,
+  /// search requests and translation cache keys.
+  String normalizeLocale(String locale) {
+    return LocalePolicy.normalize(locale);
+  }
+
+  Map<String, dynamic> getCachedTranslations(String locale) {
+    final key = '$_translationsCachePrefix${normalizeLocale(locale)}';
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) {
+      return {};
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (e) {
+      debugPrint(
+        '[LocaleRepository] Failed to decode cached translations for $key: $e',
+      );
+    }
+    return {};
+  }
+
+  Future<void> setCachedTranslations(
+    String locale,
+    Map<String, dynamic> translations,
+  ) async {
+    if (translations.isEmpty) return;
+    final key = '$_translationsCachePrefix${normalizeLocale(locale)}';
+    try {
+      await prefs.setString(key, jsonEncode(translations));
+    } catch (e) {
+      debugPrint(
+        '[LocaleRepository] Failed to cache translations for $key: $e',
+      );
+    }
   }
 }

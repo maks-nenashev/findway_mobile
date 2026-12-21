@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 // =============================================================================
 // FILE: lib/features/comments/presentation/widgets/comments_section.dart
 //
@@ -46,7 +47,6 @@ class CommentsSection extends StatelessWidget {
       return null;
     }
 
- 
     // Преобразуем в абсолютный URL относительно Rails.
     if (!uri.hasScheme || uri.host.isEmpty) {
       return baseUri.resolve(cleanUrl).toString();
@@ -248,11 +248,7 @@ class CommentsSection extends StatelessWidget {
             );
           }
 
-          // После добавления, редактирования или удаления
-          // повторно загружаем список комментариев.
-          context.read<CommentsBloc>().add(
-                const FetchComments(),
-              );
+          // Comment refresh is managed by CommentsBloc.
         }
 
         // Ошибки операций с комментариями.
@@ -279,9 +275,7 @@ class CommentsSection extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                (tr['your_comment'] ?? 'КОМЕНТАРІ')
-                    .toString()
-                    .toUpperCase(),
+                (tr['your_comment'] ?? 'КОМЕНТАРІ').toString().toUpperCase(),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -337,8 +331,7 @@ class CommentsSection extends StatelessWidget {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: state.comments.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(height: 12),
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     return _CommentNode(
                       comment: state.comments[index],
@@ -516,31 +509,19 @@ class _CommentNode extends StatelessWidget {
           color: const Color(0xFF1E293B),
           child: avatarUrl == null
               ? _avatarFallback()
-              : Image.network(
-                  avatarUrl,
+              : CachedNetworkImage(
+                  imageUrl: avatarUrl,
                   width: avatarSize,
                   height: avatarSize,
                   fit: BoxFit.cover,
-
-                  // Во время загрузки показываем нейтральный фон.
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) {
-                      return child;
-                    }
-
-                    return _avatarFallback();
-                  },
-
-                  // Если URL недоступен, возвращаем иконку пользователя.
-                  errorBuilder: (context, error, stackTrace) {
+                  memCacheWidth: 120,
+                  memCacheHeight: 120,
+                  placeholder: (_, __) => _avatarFallback(),
+                  errorWidget: (_, __, error) {
                     debugPrint(
-                      '[CommentsSection] Avatar load failed: '
-                      '$avatarUrl; error: $error',
-                    );
-
+                        '[CommentsSection] Avatar load failed: $avatarUrl; error: $error');
                     return _avatarFallback();
-                  },
-                ),
+                  }),
         ),
       ),
     );

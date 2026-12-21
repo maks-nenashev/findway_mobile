@@ -1,0 +1,58 @@
+{
+  "locale": "nl",
+  "document_type": "terms_of_service",
+  "version": "1.1.0",
+  "title": "Algemene voorwaarden en Privacybeleid",
+  "subtitle": "Samenvatting van de belangrijkste voorwaarden van FindWay.pro",
+  "close_button": "Sluiten",
+  "full_version": {
+    "label": "Volledige algemene voorwaarden (NL)",
+    "url": "https://findway.pro/nl/terms"
+  },
+  "child_safety": {
+    "label": "Normen voor kindveiligheid (CSAE)",
+    "url": "https://findway.pro/nl/child-safety"
+  },
+  "acceptance": {
+    "checkbox_label": "Ik accepteer de Algemene voorwaarden en het Privacybeleid",
+    "validation_error": "U moet de Algemene voorwaarden accepteren om door te gaan met de registratie"
+  },
+  "sections": [
+    {
+      "id": "general",
+      "title": "§ 1. Algemene bepalingen en exploitant",
+      "content": "FindWay.pro wordt beheerd door een natuurlijke persoon (Maksym Nenashev, Rzeszów, Polen) als niet-geregistreerde bedrijfsactiviteit (art. 5 van de Poolse Ondernemerswet).",
+      "required": true
+    },
+    {
+      "id": "user_content",
+      "title": "§ 2. Advertenties en gebruikersinhoud",
+      "content": "De dienst biedt gratis hulpmiddelen voor het vinden van verloren voorwerpen, huisdieren en voor niet-commerciële zoekacties naar vermiste personen. Het plaatsen van aantoonbaar onjuiste informatie en spam is ten strengste verboden.",
+      "required": true
+    },
+    {
+      "id": "ai_and_moderation",
+      "title": "§ 3. Geen menselijke biometrie en moderatie",
+      "content": "De dienst gebruikt GEEN gezichtsherkenning en verwerkt GEEN menselijke biometrische gegevens (art. 9 AVG). Herkenning van dieren en voorwerpen vormt geen menselijke biometrie.",
+      "required": true
+    },
+    {
+      "id": "admin_rights",
+      "title": "§ 4. Status als hostingdienstverlener (DSA)",
+      "content": "Onder de EU Digital Services Act (DSA) treedt de beheerder op als hostingdienstverlener (zonder preventieve moderatie). De Notice-and-Action-procedure is van toepassing (meldingen: maksym@nenashev.net).",
+      "required": true
+    },
+    {
+      "id": "privacy_and_law",
+      "title": "§ 5. Toepasselijk recht en AVG",
+      "content": "Op deze voorwaarden is het Poolse recht van toepassing. De Poolse taalversie is juridisch bindend. De rechten van gebruikers worden geregeld door de AVG.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Normen voor kindveiligheid (CSAE)",
+      "content": "FindWay.pro hanteert een strikt nultolerantiebeleid ten aanzien van elke vorm van seksueel misbruik en seksuele uitbuiting van kinderen (CSAE). Overtredingen worden onmiddellijk geblokkeerd en gemeld bij de bevoegde autoriteiten.",
+      "required": true
+    }
+  ]
+}

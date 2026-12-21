@@ -1,15 +1,18 @@
-
 {
   "country": "UA",
   "locale": "uk",
   "document_type": "terms_of_service",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Умови використання та Політика конфіденційності",
   "subtitle": "Короткий зміст основних положень сервісу FindWay.pro",
   "close_button": "Закрити",
   "full_version": {
     "label": "Повний текст Регламенту (UK)",
     "url": "https://findway.pro/uk/terms"
+  },
+  "child_safety": {
+    "label": "Стандарти безпеки дітей (CSAE)",
+    "url": "https://findway.pro/uk/child-safety"
   },
   "acceptance": {
     "checkbox_label": "Я приймаю Умови використання та Політику конфіденційності",
@@ -19,7 +22,7 @@
     {
       "id": "general",
       "title": "§ 1. Загальні положення та Оператор",
-      "content": "Сервіс Findway.pro керується фізичною особою (Maksym Nenashev, Rzeszów) у формі незареєстрованої діяльності (art. 5 Prawo przedsiębiorców).",
+      "content": "Сервіс FindWay.pro керується фізичною особою (Maksym Nenashev, Rzeszów) у формі незареєстрованої діяльності (art. 5 Prawo przedsiębiorców).",
       "required": true
     },
     {
@@ -44,6 +47,12 @@
       "id": "privacy_and_law",
       "title": "§ 5. Юрисдикція та RODO/GDPR",
       "content": "Застосовується право Польщі. Юридично визначальною є версія польською мовою. Права користувачів регулюються RODO/GDPR.",
+      "required": true
+    },
+    {
+      "id": "child_safety",
+      "title": "§ 6. Стандарти безпеки дітей (CSAE)",
+      "content": "У сервісі FindWay.pro діє сувора заборона на будь-які форми сексуального насильства та експлуатації дітей (CSAE). Порушення негайно блокуються та передаються компетентним органам.",
       "required": true
     }
   ]
