@@ -71,6 +71,13 @@ abstract class SearchRemoteDataSource {
   });
 
   Future<void> deletePost(int postId, String category);
+
+  Future<Map<String, dynamic>> visualSearch({
+    required String imagePath,
+    required String domain,
+    required String subtype,
+    required String locale,
+  });
 }
 
 // =============================================================================
@@ -392,5 +399,36 @@ class SearchRemoteDataSourceImpl implements SearchRemoteDataSource {
     if (response.statusCode != 200 && response.statusCode != 204) {
       throw Exception('Failed to delete post');
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>> visualSearch({
+    required String imagePath,
+    required String domain,
+    required String subtype,
+    required String locale,
+  }) async {
+    final formData = FormData.fromMap({
+      'domain': domain,
+      'subtype': subtype,
+      'image': await MultipartFile.fromFile(imagePath, filename: p.basename(imagePath)),
+    });
+    final response = await client.post(
+      '/$locale/api/v1/visual_search',
+      data: formData,
+      options: Options(headers: {'Accept': 'application/json'}),
+    );
+    final statusCode = response.statusCode ?? 0;
+    if (statusCode < 200 || statusCode >= 300) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+        error: 'Visual search failed (HTTP $statusCode)',
+      );
+    }
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    throw Exception('Invalid response format on visualSearch');
   }
 }

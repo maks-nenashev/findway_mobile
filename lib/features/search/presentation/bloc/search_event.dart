@@ -260,3 +260,22 @@ class ChangePage extends SearchEvent {
   @override
   List<Object?> get props => [page];
 }
+
+class PerformVisualSearch extends SearchEvent {
+  final String imagePath;
+  final String domain;
+  final String subtype;
+
+  const PerformVisualSearch({
+    required this.imagePath,
+    required this.domain,
+    required this.subtype,
+  });
+
+  @override
+  List<Object?> get props => [imagePath, domain, subtype];
+}
+
+class ResetVisualSearch extends SearchEvent {
+  const ResetVisualSearch();
+}

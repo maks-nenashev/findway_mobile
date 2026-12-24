@@ -56,7 +56,11 @@ class GoogleLoginSubmitted extends AuthEvent {}
 
 class LogoutRequested extends AuthEvent {}
 
-class SessionExpired extends AuthEvent {}
+class SessionExpired extends AuthEvent {
+  final String? expectedToken;
+
+  const SessionExpired({this.expectedToken});
+}
 
 abstract class AuthState extends Equatable {
   const AuthState();
@@ -184,15 +188,31 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     });
 
     on<SessionExpired>((event, emit) async {
-      _sessionEpoch++;
       _ending++;
 
       try {
-        await repository.clearToken();
+        final expectedToken = event.expectedToken;
+
+        if (expectedToken != null) {
+          final cleared = await repository.clearTokenIfMatches(
+            expectedToken,
+          );
+
+          // An obsolete expiration event must not
+          // invalidate the active authentication session.
+          if (!cleared) return;
+
+          _sessionEpoch++;
+        } else {
+          // Explicit expiration retains the existing contract.
+          _sessionEpoch++;
+          await repository.clearToken();
+        }
       } finally {
         _ending--;
       }
-      if (state is! AuthInitial) {
+
+      if (!emit.isDone && state is! AuthInitial) {
         emit(AuthInitial());
       }
     });

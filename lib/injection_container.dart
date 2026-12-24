@@ -90,8 +90,10 @@ Future<void> init() async {
     dio.interceptors.add(
       AuthInterceptor(
         prefs: sl<SharedPreferences>(),
-        onUnauthenticated: () {
-          sl<AuthBloc>().add(SessionExpired());
+        onUnauthenticatedForToken: (token) {
+          sl<AuthBloc>().add(
+            SessionExpired(expectedToken: token),
+          );
         },
       ),
     );

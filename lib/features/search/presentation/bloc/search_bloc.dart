@@ -78,6 +78,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<CreatePost>(_onCreatePost);
     on<DeletePost>(_onDeletePost);
     on<ChangePage>(_onChangePage);
+    on<PerformVisualSearch>(_onPerformVisualSearch);
+    on<ResetVisualSearch>(_onResetVisualSearch);
   }
 
 // ===========================================================================
@@ -746,6 +748,55 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         ),
       );
     }
+  }
+
+  Map<String, dynamic> get _vsTranslations {
+    final raw = _translationsCache['visual_search'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : const {};
+  }
+
+  Future<void> _onPerformVisualSearch(PerformVisualSearch event, Emitter<SearchState> emit) async {
+    final resultId = ++_resultId;
+    final vsTr = _vsTranslations;
+    final errorsTr = vsTr['errors'] is Map ? Map<String, dynamic>.from(vsTr['errors'] as Map) : const <String, dynamic>{};
+    emit(ResultsLoading(tabIndex: _activeTabIndex, currentLocale: _currentLocale, uiTranslations: _translationsCache, filters: _cachedFilters, selectedValues: _selectedValues, results: _cachedResults));
+    void restore(String msg) => emit(SearchSuccess(_cachedResults, tabIndex: _activeTabIndex, currentLocale: _currentLocale, uiTranslations: _translationsCache, filters: _cachedFilters, selectedValues: _selectedValues, currentPage: _currentPage, lastPage: _lastPage, totalCount: _totalCount, isVisualSearch: false, visualSearchNotice: msg));
+    try {
+      final data = await repository.visualSearch(imagePath: event.imagePath, domain: event.domain, subtype: event.subtype, locale: _currentLocale);
+      if (resultId != _resultId || emit.isDone) return;
+      final status = data['status']?.toString() ?? 'unknown';
+      if (status != 'ok') {
+        final tpl = vsTr['no_object_detected']?.toString() ?? 'No object detected (%{status}).';
+        restore(tpl.replaceAll('%{status}', status));
+        return;
+      }
+      final vsResults = data['results'] is List ? data['results'] as List<dynamic> : <dynamic>[];
+      if (vsResults.isEmpty) {
+        restore(vsTr['no_matches']?.toString() ?? 'No matching listings found in this country.');
+        return;
+      }
+      emit(SearchSuccess(vsResults, tabIndex: _activeTabIndex, currentLocale: _currentLocale, uiTranslations: _translationsCache, filters: _cachedFilters, selectedValues: _selectedValues, currentPage: 1, lastPage: 1, totalCount: vsResults.length, isVisualSearch: true, visualSearchSubtype: event.subtype, visualSearchMetric: data['metric']?.toString()));
+    } on DioException catch (e) {
+      if (resultId != _resultId || emit.isDone) return;
+      final respData = e.response?.data;
+      final code = e.response?.statusCode;
+      final errKey = respData is Map ? respData['error']?.toString() : null;
+      if (errKey != null && errorsTr[errKey] != null) {
+        restore(errorsTr[errKey].toString());
+      } else if (code != null) {
+        final tpl = vsTr['request_failed']?.toString() ?? 'Request failed (%{status}).';
+        restore(tpl.replaceAll('%{status}', code.toString()));
+      } else {
+        restore(vsTr['network_error']?.toString() ?? 'Network error during visual search.');
+      }
+    } catch (_) {
+      if (resultId != _resultId || emit.isDone) return;
+      restore(vsTr['network_error']?.toString() ?? 'Network error during visual search.');
+    }
+  }
+
+  void _onResetVisualSearch(ResetVisualSearch event, Emitter<SearchState> emit) {
+    emit(SearchSuccess(_cachedResults, tabIndex: _activeTabIndex, currentLocale: _currentLocale, uiTranslations: _translationsCache, filters: _cachedFilters, selectedValues: _selectedValues, currentPage: _currentPage, lastPage: _lastPage, totalCount: _totalCount, isVisualSearch: false));
   }
 
   // ===========================================================================

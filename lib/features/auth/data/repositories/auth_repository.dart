@@ -268,6 +268,30 @@ class AuthRepository {
     });
   }
 
+  // Check and invalidate credentials inside the same
+  // serialized storage operation.
+  Future<bool> clearTokenIfMatches(String expectedToken) async {
+    final expected = expectedToken.trim();
+
+    if (expected.isEmpty) return false;
+
+    bool cleared = false;
+
+    await _queueWrite(() async {
+      final current = prefs.getString(_tokenKey)?.trim();
+
+      if (current != expected) return;
+
+      _sessionEpoch++;
+
+      await prefs.remove(_tokenKey);
+
+      cleared = true;
+    });
+
+    return cleared;
+  }
+
   Future<bool> hasValidToken() async {
     final token = prefs.getString(_tokenKey);
     return token != null && token.trim().isNotEmpty;

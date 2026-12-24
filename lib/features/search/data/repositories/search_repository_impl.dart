@@ -154,4 +154,19 @@ class SearchRepositoryImpl implements SearchRepository {
   Future<void> deletePost(int postId, String category) async {
     return await remoteDataSource.deletePost(postId, category);
   }
+
+  @override
+  Future<Map<String, dynamic>> visualSearch({
+    required String imagePath,
+    required String domain,
+    required String subtype,
+    required String locale,
+  }) {
+    return remoteDataSource.visualSearch(
+      imagePath: imagePath,
+      domain: domain,
+      subtype: subtype,
+      locale: locale,
+    );
+  }
 }

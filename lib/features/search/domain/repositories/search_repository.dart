@@ -76,5 +76,12 @@ abstract class SearchRepository {
   // ===========================================================================
   // 6. DELETE POST
   // ===========================================================================
-  Future<void> deletePost(int postId, String category); 
+  Future<void> deletePost(int postId, String category);
+
+  Future<Map<String, dynamic>> visualSearch({
+    required String imagePath,
+    required String domain,
+    required String subtype,
+    required String locale,
+  }); 
 }

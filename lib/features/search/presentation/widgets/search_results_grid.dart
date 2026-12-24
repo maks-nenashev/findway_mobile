@@ -15,6 +15,7 @@ class SearchResultsGrid extends StatelessWidget {
   final int currentPage;
   final int lastPage;
   final int totalCount;
+  final bool showPagination;
 
   const SearchResultsGrid({
     required this.results,
@@ -22,6 +23,7 @@ class SearchResultsGrid extends StatelessWidget {
     this.currentPage = 1,
     this.lastPage = 1,
     this.totalCount = 0,
+    this.showPagination = true,
     super.key,
   });
 
@@ -49,13 +51,14 @@ class SearchResultsGrid extends StatelessWidget {
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: PaginationBar(
-            currentPage: currentPage,
-            lastPage: lastPage,
-            totalCount: totalCount,
+        if (showPagination)
+          SliverToBoxAdapter(
+            child: PaginationBar(
+              currentPage: currentPage,
+              lastPage: lastPage,
+              totalCount: totalCount,
+            ),
           ),
-        ),
       ],
     );
   }

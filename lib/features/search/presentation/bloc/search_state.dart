@@ -176,6 +176,10 @@ class SearchSuccess extends SearchState {
   final int currentPage;
   final int lastPage;
   final int totalCount;
+  final bool isVisualSearch;
+  final String? visualSearchSubtype;
+  final String? visualSearchMetric;
+  final String? visualSearchNotice;
 
   const SearchSuccess(
     this.results, {
@@ -187,6 +191,10 @@ class SearchSuccess extends SearchState {
     this.currentPage = 1,
     this.lastPage = 1,
     this.totalCount = 0,
+    this.isVisualSearch = false,
+    this.visualSearchSubtype,
+    this.visualSearchMetric,
+    this.visualSearchNotice,
   });
 
   @override
@@ -200,6 +208,10 @@ class SearchSuccess extends SearchState {
         currentPage,
         lastPage,
         totalCount,
+        isVisualSearch,
+        visualSearchSubtype,
+        visualSearchMetric,
+        visualSearchNotice,
       ];
 
   SearchSuccess copyWith({
@@ -212,6 +224,10 @@ class SearchSuccess extends SearchState {
     int? currentPage,
     int? lastPage,
     int? totalCount,
+    bool? isVisualSearch,
+    String? visualSearchSubtype,
+    String? visualSearchMetric,
+    String? visualSearchNotice,
   }) =>
       SearchSuccess(
         results ?? this.results,
@@ -223,6 +239,10 @@ class SearchSuccess extends SearchState {
         currentPage: currentPage ?? this.currentPage,
         lastPage: lastPage ?? this.lastPage,
         totalCount: totalCount ?? this.totalCount,
+        isVisualSearch: isVisualSearch ?? this.isVisualSearch,
+        visualSearchSubtype: visualSearchSubtype ?? this.visualSearchSubtype,
+        visualSearchMetric: visualSearchMetric ?? this.visualSearchMetric,
+        visualSearchNotice: visualSearchNotice,
       );
 }
 
