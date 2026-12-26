@@ -20,8 +20,9 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  static const Color _navy = Color(0xFF121629);
-  static const Color _navyLight = Color(0xFF20283D);
+  static const Color _navy = Color(0xFF0F172A);
+  static const Color _navyMid = Color(0xFF1E293B);
+  static const Color _navyEnd = Color(0xFF0C4A6E);
   static const Color _cyan = Color(0xFF00E5F2);
   static const Color _orange = Color(0xFFFF8A00);
   static const Color _green = Color(0xFF25C878);
@@ -437,8 +438,18 @@ class _ProfilePageState extends State<ProfilePage> {
                 SliverAppBar(
                   floating: true,
                   pinned: true,
-                  backgroundColor: _navy,
+                  backgroundColor: Colors.transparent,
                   elevation: 0,
+                  flexibleSpace: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [_navy, _navyMid, _navyEnd],
+                        stops: [0.0, 0.58, 1.0],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                    ),
+                  ),
                   leading: IconButton(
                     tooltip: _tr('messages.back', 'Back'),
                     icon: const Icon(
@@ -630,9 +641,10 @@ class _ProfilePageState extends State<ProfilePage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [_navy, _navyLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          colors: [_navy, _navyMid, _navyEnd],
+          stops: [0.0, 0.58, 1.0],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _cyan.withValues(alpha: 0.75), width: 1),
@@ -823,18 +835,25 @@ class _ProfilePageState extends State<ProfilePage> {
     VoidCallback? onTap,
   }) {
     return Expanded(
-      child: Material(
-        color: _navy,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_navy, _navyMid, _navyEnd],
+            stops: [0.0, 0.58, 1.0],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
           borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 17, 12, 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: accent.withValues(alpha: 0.65)),
-            ),
+          border: Border.all(color: accent.withValues(alpha: 0.65)),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 17, 12, 16),
             child: Column(
               children: [
                 Icon(icon, color: accent, size: 25),
@@ -865,6 +884,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -1083,7 +1103,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [_navyLight, _navy],
+          colors: [_navyMid, _navy],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

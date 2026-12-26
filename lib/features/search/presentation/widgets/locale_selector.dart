@@ -62,13 +62,26 @@ class LocaleSelector extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0A0E14),
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) {
         return BlocProvider.value(
           value: searchBloc,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 20),
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFF0F172A),
+                  Color(0xFF1E293B),
+                  Color(0xFF0C4A6E),
+                ],
+                stops: [0.0, 0.58, 1.0],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+            ),
             child: ListView(
               shrinkWrap: true,
               children: _groupedLocales.entries.map((entry) {

@@ -37,7 +37,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   // FindWay visual identity: deep navy cards, neon cyan outlines,
   // electric-blue actions and warm orange secondary accents.
   static const Color _pageBackground = Color(0xFFF4F5FA);
-  static const Color _surface = Color(0xFF151529);
+  static const Color _surface = Color(0xFF0F172A);
+  static const Color _surfaceMid = Color(0xFF1E293B);
+  static const Color _surfaceEnd = Color(0xFF0C4A6E);
   static const Color _surfaceRaised = Color(0xFF1D293B);
   static const Color _navBackground = Color(0xFF080812);
   static const Color _accentBlue = Color(0xFF3478FF);
@@ -385,7 +387,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 30),
           decoration: BoxDecoration(
-            color: _surface,
+            gradient: const LinearGradient(
+            colors: [_surface, _surfaceMid, _surfaceEnd],
+            stops: [0.0, 0.58, 1.0],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: _accentCyan.withValues(alpha: 0.7)),
             boxShadow: [
@@ -464,7 +471,17 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         backgroundColor: _pageBackground,
         appBar: AppBar(
           toolbarHeight: 76,
-          backgroundColor: _surface,
+          backgroundColor: Colors.transparent,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_surface, _surfaceMid, _surfaceEnd],
+                stops: [0.0, 0.58, 1.0],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+            ),
+          ),
           foregroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           systemOverlayStyle: const SystemUiOverlayStyle(
@@ -588,7 +605,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: _surface,
+                            gradient: const LinearGradient(
+            colors: [_surface, _surfaceMid, _surfaceEnd],
+            stops: [0.0, 0.58, 1.0],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: _accentCyan.withValues(alpha: 0.55),
@@ -764,7 +786,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     return Container(
       padding: EdgeInsets.fromLTRB(12, 13, 12, 8 + bottomInset),
       decoration: BoxDecoration(
-        color: _navBackground,
+        gradient: const LinearGradient(
+            colors: [_surface, _surfaceMid, _surfaceEnd],
+            stops: [0.0, 0.58, 1.0],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
         border: Border(
           top: BorderSide(color: _accentCyan.withValues(alpha: 0.85), width: 1.1),
         ),

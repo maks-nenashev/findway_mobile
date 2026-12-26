@@ -17,7 +17,9 @@ class InboxPage extends StatelessWidget {
   static const Color _background = Color(0xFFFFFFFF);
   static const Color _badgeInk = Color(0xFF0B1020);
   static const Color _pageTextMuted = Color(0xFF475569);
-  static const Color _surface = Color(0xFF151A2D);
+  static const Color _surface = Color(0xFF0F172A);
+  static const Color _surfaceMid = Color(0xFF1E293B);
+  static const Color _surfaceEnd = Color(0xFF0C4A6E);
   static const Color _surfaceElevated = Color(0xFF1C2637);
   static const Color _cyan = Color(0xFF00E5F2);
   static const Color _textPrimary = Color(0xFFF4F7FB);
@@ -46,7 +48,17 @@ class InboxPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: _surface,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_surface, _surfaceMid, _surfaceEnd],
+              stops: [0.0, 0.58, 1.0],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+          ),
+        ),
         foregroundColor: _textPrimary,
         elevation: 0,
         centerTitle: false,
@@ -150,7 +162,12 @@ class InboxPage extends StatelessWidget {
                       },
                       child: Ink(
                         decoration: BoxDecoration(
-                          color: _surface,
+                          gradient: const LinearGradient(
+                            colors: [_surface, _surfaceMid, _surfaceEnd],
+                            stops: [0.0, 0.58, 1.0],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: hasUnread ? _cyan.withValues(alpha: 0.72) : _outline,
@@ -332,7 +349,12 @@ class InboxPage extends StatelessWidget {
               width: 82,
               height: 82,
               decoration: BoxDecoration(
-                color: _surface,
+                gradient: const LinearGradient(
+                  colors: [_surface, _surfaceMid, _surfaceEnd],
+                  stops: [0.0, 0.58, 1.0],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
                 shape: BoxShape.circle,
                 border: Border.all(color: _cyan.withValues(alpha: 0.55)),
               ),
@@ -365,7 +387,12 @@ class InboxPage extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _surface,
+            gradient: const LinearGradient(
+              colors: [_surface, _surfaceMid, _surfaceEnd],
+              stops: [0.0, 0.58, 1.0],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFFF5263).withValues(alpha: 0.7)),
           ),
